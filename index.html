@@ -1,0 +1,4865 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linear Algebra Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --font-serif: "STIX Two Text", "Latin Modern Roman", "Cambria", "Liberation Serif", Georgia, serif;
+    --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: var(--font-ui); font-size: 13.5px; margin: 0; min-height: 100vh; display: flex;
+    background: radial-gradient(circle at 50% 42%, #131c36 0%, #0b1020 68%);
+    color: #e6ebf8; color-scheme: dark; -webkit-font-smoothing: antialiased;
+  }
+  aside {
+    width: 316px; flex-shrink: 0; padding: 18px 16px 22px;
+    background: linear-gradient(180deg, #141d36 0%, #10172b 100%);
+    border-right: 1px solid #243150;
+    scrollbar-width: thin; scrollbar-color: #2f3e66 transparent;
+  }
+  @media (min-width: 1001px) {
+    aside { max-height: 100vh; overflow-y: auto; position: sticky; top: 0; }
+  }
+  aside::-webkit-scrollbar { width: 6px; }
+  aside::-webkit-scrollbar-thumb { background: #2f3e66; border-radius: 99px; }
+  aside.right { border-right: 0; border-left: 1px solid #243150; }
+  h1 {
+    font-family: var(--font-serif); font-size: 21.5px; font-weight: 600;
+    letter-spacing: -0.01em; margin: 0 0 13px; color: #f2f5ff; line-height: 1.2;
+  }
+  h2 {
+    font-family: var(--font-serif); font-size: 15px; font-weight: 600;
+    letter-spacing: 0.02em; color: #a7b6da; margin: 0 0 8px;
+  }
+  #panelDot h2 { margin-top: 14px; }
+  .rail-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin: 14px 0 8px; padding-bottom: 6px;
+    border-bottom: 1px solid rgba(147,161,196,0.16);
+  }
+  aside.right .rail-head { margin-top: 0; }
+  .rail-label {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.1em;
+    text-transform: uppercase; color: #7e92c2;
+  }
+  .reset-layout-btn {
+    font-size: 11.5px; padding: 3px 9px; border-radius: 6px;
+    background: rgba(32,44,77,0.65); border: 1px solid #2b3a60;
+    color: #9eb0da; box-shadow: none; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .reset-layout-btn:hover { color: #f2f5ff; border-color: #6d8cff; }
+  .reset-layout-btn.modified {
+    color: #dbe6ff; border-color: #4f6ef7;
+    background: linear-gradient(180deg, rgba(75,107,242,0.28) 0%, rgba(55,85,217,0.22) 100%);
+  }
+  .reset-layout-btn.flash {
+    border-color: #6ee7a0; color: #6ee7a0;
+  }
+  .sub-block {
+    margin-top: 12px; padding-top: 11px;
+    border-top: 1px dashed rgba(147,161,196,0.18);
+  }
+  .sub-head {
+    font-family: var(--font-serif); font-size: 13.5px; font-weight: 600;
+    letter-spacing: 0.02em; color: #9ab0df; margin: 0 0 7px;
+  }
+
+  /* ---- docks & collapsible/draggable sections ---- */
+  .dock {
+    display: flex; flex-direction: column; gap: 8px;
+    min-height: 44px; padding: 2px; border-radius: 10px;
+    border: 1px dashed transparent;
+    transition: border-color .15s, background .15s;
+  }
+  .dock.drop-active {
+    border-color: rgba(109,140,255,0.65);
+    background: rgba(75,107,242,0.06);
+  }
+  .dock:empty::after {
+    content: "Drop sections here";
+    display: grid; place-items: center; min-height: 62px;
+    border: 1px dashed rgba(147,161,196,0.24); border-radius: 9px;
+    color: #6d7fa8; font-size: 12px; font-style: italic;
+  }
+  .panel-sec {
+    background: linear-gradient(180deg, rgba(22,31,58,0.72) 0%, rgba(14,20,39,0.78) 100%);
+    border: 1px solid #263354; border-radius: 10px;
+    transition: border-color .15s, opacity .15s, box-shadow .18s;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+  }
+  .panel-sec:hover { border-color: #344570; }
+  .panel-sec.is-dragging-src { opacity: 0.28; }
+  .panel-sec.is-inert { opacity: 0.45; }
+  .sec-bar {
+    display: flex; align-items: center; gap: 3px;
+    padding: 8px 6px 8px 5px; border-radius: 9px;
+    user-select: none;
+  }
+  .panel-sec[data-open="true"] .sec-bar {
+    border-bottom: 1px solid rgba(147,161,196,0.14);
+    border-bottom-left-radius: 0; border-bottom-right-radius: 0;
+  }
+  .drag-grip {
+    display: inline-grid; place-items: center;
+    width: 18px; height: 24px; flex-shrink: 0;
+    color: #62749e; font-size: 13px; letter-spacing: -1px; line-height: 1;
+    border-radius: 5px; cursor: grab; touch-action: none;
+    transition: color .15s, background .15s;
+  }
+  .drag-grip:hover { color: #c7d5f5; background: rgba(255,255,255,0.06); }
+  .drag-grip:active { cursor: grabbing; }
+  .sec-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    flex: 1; min-width: 0; padding: 2px 3px; border: 0; background: none; box-shadow: none;
+    color: #c2cff0; font-family: var(--font-serif); font-size: 14.5px;
+    font-weight: 600; letter-spacing: 0.01em; text-align: left;
+  }
+  .sec-head:hover { color: #f2f5ff; background: none; border: 0; }
+  .sec-head:active { transform: none; }
+  .sec-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sec-arrow { font-family: var(--font-ui); font-size: 12px; color: #8da0cc; flex-shrink: 0; }
+  .sec-dock-btn {
+    width: 22px; height: 22px; padding: 0; flex-shrink: 0;
+    display: inline-grid; place-items: center;
+    background: transparent; border: 1px solid transparent; box-shadow: none;
+    color: #6e81ac; font-size: 12px; border-radius: 5px; opacity: 0.72;
+  }
+  .panel-sec:hover .sec-dock-btn,
+  .panel-sec.floating .sec-dock-btn,
+  .sec-dock-btn:focus-visible { opacity: 1; }
+  .sec-dock-btn:hover {
+    color: #f2f5ff; border-color: #3a4c7d;
+    background: rgba(75,107,242,0.16);
+  }
+  .sec-body {
+    padding: 11px 12px 12px;
+  }
+  .sec-body > p:first-child { margin-top: 0; }
+  .sec-body > p:last-child { margin-bottom: 0; }
+  .panel-sec[data-open="false"] .sec-body { display: none; }
+  .panel-sec[data-open="true"] .sec-body { animation: slide .2s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateY(-5px); } }
+
+  /* ---- floating window mode ---- */
+  #floatLayer {
+    position: fixed; inset: 0; pointer-events: none; z-index: 40;
+  }
+  .panel-sec.floating {
+    position: fixed; pointer-events: auto; margin: 0;
+    width: 288px; min-width: 230px; max-width: min(440px, calc(100vw - 24px));
+    max-height: calc(100vh - 28px);
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, rgba(20,29,54,0.95) 0%, rgba(12,18,35,0.96) 100%);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid #3c5086; border-radius: 11px;
+    box-shadow: 0 22px 54px rgba(0,0,0,0.58), 0 0 0 1px rgba(109,140,255,0.15);
+  }
+  .panel-sec.floating[data-open="true"] {
+    resize: horizontal; overflow: hidden;
+  }
+  .panel-sec.floating .sec-bar {
+    cursor: grab; background: rgba(255,255,255,0.025); flex-shrink: 0;
+  }
+  .panel-sec.floating .sec-bar:active { cursor: grabbing; }
+  .panel-sec.floating .sec-body {
+    overflow-y: auto; flex: 1 1 auto; min-height: 0;
+    scrollbar-width: thin; scrollbar-color: #2f3e66 transparent;
+  }
+  .panel-sec.floating .sec-body::-webkit-scrollbar { width: 5px; }
+  .panel-sec.floating .sec-body::-webkit-scrollbar-thumb { background: #2f3e66; border-radius: 99px; }
+  .panel-sec.floating.is-moving {
+    box-shadow: 0 28px 66px rgba(0,0,0,0.68), 0 0 0 2px rgba(109,140,255,0.6);
+    border-color: #6d8cff;
+    transition: none;
+  }
+
+  /* ---- drag preview & drop indicator ---- */
+  #dragPreview {
+    position: fixed; z-index: 9999; pointer-events: none;
+    width: 268px; padding: 9px 12px;
+    background: linear-gradient(180deg, rgba(25,36,68,0.94) 0%, rgba(16,23,43,0.95) 100%);
+    backdrop-filter: blur(8px);
+    border: 1px solid #6d8cff; border-radius: 10px;
+    box-shadow: 0 18px 42px rgba(0,0,0,0.55), 0 0 0 2px rgba(109,140,255,0.25);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    color: #f2f5ff; font-family: var(--font-serif); font-size: 15px; font-weight: 600;
+  }
+  #dragBadge {
+    font-family: var(--font-ui); font-size: 10.5px; font-weight: 500;
+    padding: 2px 7px; border-radius: 99px; white-space: nowrap;
+    background: rgba(75,107,242,0.26); border: 1px solid rgba(109,140,255,0.45); color: #d8e3ff;
+  }
+  #dragBadge.float-mode {
+    background: rgba(110,231,160,0.16); border-color: rgba(110,231,160,0.5); color: #9af2bc;
+  }
+  #dropIndicator {
+    height: 3px; border-radius: 99px; margin: -2px 4px;
+    background: linear-gradient(90deg, #6d8cff, #9db4ff, #6d8cff);
+    box-shadow: 0 0 10px rgba(109,140,255,0.85);
+    pointer-events: none; position: relative;
+  }
+  #dropIndicator::before, #dropIndicator::after {
+    content: ""; position: absolute; top: 50%; width: 7px; height: 7px;
+    border-radius: 50%; background: #9db4ff; transform: translateY(-50%);
+  }
+  #dropIndicator::before { left: -3px; }
+  #dropIndicator::after { right: -3px; }
+
+  main { flex: 1; display: grid; place-items: center; padding: 18px; min-width: 0; }
+  .bar { display: flex; gap: 7px; flex-wrap: wrap; align-items: center; }
+  /* ---- segmented pill toggle bar ---- */
+  .seg {
+    display: flex; gap: 3px; padding: 3px; background: #0a0f1f;
+    border: 1px solid #243150; border-radius: 9px;
+    box-shadow: inset 0 1px 3px rgba(0,0,0,0.4);
+  }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: #93a1c4;
+    padding: 6px 10px; font-size: 13px; border-radius: 6px; box-shadow: none;
+  }
+  .seg button:hover { color: #e6ebf8; background: rgba(255,255,255,0.04); }
+  .seg button.on {
+    background: linear-gradient(180deg, #4b6bf2 0%, #3755d9 100%);
+    color: #fff; font-weight: 500;
+    box-shadow: 0 2px 8px rgba(63,94,232,0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  button {
+    font: inherit; font-size: 13px; padding: 6px 12px;
+    border: 1px solid #303e66; border-radius: 7px; cursor: pointer;
+    color: #e6ebf8;
+    background: linear-gradient(180deg, #202c4d 0%, #17213b 100%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), 0 1px 2px rgba(0,0,0,0.25);
+    transition: border-color .15s, transform .1s, background .15s, color .15s;
+  }
+  button:hover { border-color: #6d8cff; background: linear-gradient(180deg, #27355c 0%, #1c2847 100%); }
+  button:active { transform: scale(0.95); }
+  button.on {
+    background: linear-gradient(180deg, #4b6bf2 0%, #3755d9 100%);
+    border-color: #4f6ef7; color: #fff;
+    box-shadow: 0 2px 8px rgba(63,94,232,0.35), inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  #matrix {
+    display: inline-grid; gap: 5px; padding: 4px 8px; margin-bottom: 12px;
+    border-inline: 2px solid #9db0dc; border-radius: 4px;
+    font-family: var(--font-serif);
+  }
+  input[type=number] {
+    width: 60px; padding: 4px 3px; font-family: var(--font-serif); font-size: 15px;
+    font-variant-numeric: tabular-nums; text-align: center;
+    background: #090e1d; color: #f2f5ff;
+    border: 1px solid #2e3c63; border-radius: 5px;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.35);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  input[type=number]:focus {
+    outline: none; border-color: #6d8cff;
+    box-shadow: 0 0 0 2px rgba(109,140,255,0.25);
+  }
+  input[type=checkbox], input[type=range] { accent-color: #4b6bf2; cursor: pointer; }
+  label { display: inline-flex; align-items: center; gap: 6px; color: #cfd8f0; cursor: pointer; }
+  canvas {
+    width: min(100%, calc(100vh - 36px)); aspect-ratio: 1; background: #fff;
+    border: 1px solid #2e3c63; border-radius: 10px; cursor: grab; touch-action: none;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.45), 0 0 0 1px rgba(147,161,196,0.12);
+  }
+  canvas:active { cursor: grabbing; }
+  [inert] { opacity: 0.4; }
+  @media (max-width: 1000px) {
+    body { flex-direction: column; }
+    aside { width: 100%; border-right: 0; border-bottom: 1px solid #243150; }
+    aside.right { border-left: 0; border-top: 1px solid #243150; border-bottom: 0; }
+  }
+  [hidden] { display: none !important; }
+  #dmain { align-content: center; justify-items: center; gap: 12px; }
+  #dboard, #dline { width: min(100%, calc(100vh - 184px)); border: 1px solid #2e3c63; }
+  #dline { aspect-ratio: auto; cursor: default; }
+  .dot-vec-row {
+    display: flex; align-items: center; gap: 4px; flex-wrap: nowrap;
+    margin-bottom: 7px; font-family: var(--font-serif); font-size: 15px;
+  }
+  .dot-vec-row input[type=number] { width: 54px; }
+  #squish, #level { width: 100%; margin: 6px 0 0; }
+  #dinfo .card:last-child { margin-bottom: 0; }
+  .panel:not([hidden]) { animation: slide .25s ease-out; }
+  .card {
+    background: linear-gradient(180deg, #0f162a 0%, #0b1020 100%);
+    border: 1px solid #263354; border-radius: 9px;
+    padding: 11px 13px; margin-bottom: 8px; font-size: 13.5px; line-height: 1.65;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+  .big { font-family: var(--font-serif); font-size: 25px; font-weight: 600; color: #f2f5ff; }
+  .badge { background: #202f60; border: 1px solid #304585; border-radius: 5px; padding: 2px 8px; font-size: 12px; }
+  .row { display: flex; justify-content: space-between; gap: 8px; }
+  #info, #combo, #dep, #status { font-family: var(--font-serif); font-size: 15px; line-height: 1.5; }
+  #info { color: #d6def5; margin: 10px 0 0; }
+  /* ---- invertibility comparison ---- */
+  .mat-pair { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .mat-box { display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--font-serif); font-style: italic; font-size: 13px; color: #a7b6da; }
+  .mat-view {
+    display: inline-grid; gap: 3px 12px; padding: 5px 10px;
+    border-inline: 2px solid #9db0dc; border-radius: 4px;
+    color: #f2f5ff; font-family: var(--font-serif); font-style: normal;
+    font-size: 15px; text-align: center; font-variant-numeric: tabular-nums;
+  }
+  .inv-note { font-size: 12.5px; color: #9aa9cf; margin: 8px 0 0; line-height: 1.45; }
+  .inv-warn { color: #ff8a8a; }
+  .inv-ok { color: #6ee7a0; font-weight: 600; }
+  /* ---- rank, kernel & image panel ---- */
+  .sub-stat-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
+  }
+  .sub-stat {
+    background: rgba(20,29,54,0.85); border: 1px solid #263354; border-radius: 7px;
+    padding: 6px 4px; text-align: center;
+  }
+  .sub-stat .val {
+    font-family: var(--font-serif); font-size: 18px; font-weight: 700; color: #f2f5ff; line-height: 1.1;
+  }
+  .sub-stat .lbl {
+    font-size: 10.5px; color: #8da0cc; letter-spacing: 0.03em; margin-top: 2px;
+  }
+  .sub-badge {
+    display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px;
+    border-radius: 99px; letter-spacing: 0.02em;
+  }
+  .sub-badge.full {
+    background: rgba(110,231,160,0.14); border: 1px solid rgba(110,231,160,0.45); color: #6ee7a0;
+  }
+  .sub-badge.def {
+    background: rgba(251,191,36,0.15); border: 1px solid rgba(251,191,36,0.48); color: #fbbf24;
+  }
+  .sub-space-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    margin-bottom: 4px;
+  }
+  .sub-space-title {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--font-serif); font-size: 14px; font-weight: 600; color: #e6ebf8;
+  }
+  .sub-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; display: inline-block;
+  }
+  .sub-dot.ker { background: #f59e0b; box-shadow: 0 0 0 2px rgba(245,158,11,0.28); }
+  .sub-dot.im { background: #14b8a6; box-shadow: 0 0 0 2px rgba(20,184,166,0.28); }
+  .sub-dim-pill {
+    font-size: 10.5px; color: #a7b6da; background: rgba(38,51,84,0.8);
+    border: 1px solid #30416b; border-radius: 5px; padding: 1px 6px;
+  }
+  .sub-basis {
+    font-family: var(--font-serif); font-size: 13.5px; color: #dce6ff;
+    background: rgba(9,14,29,0.75); border: 1px solid #222f52; border-radius: 6px;
+    padding: 4px 8px; margin-top: 5px; word-break: break-word;
+  }
+  .sub-desc { font-size: 12.5px; color: #b5c3e3; line-height: 1.45; margin: 2px 0 0; }
+  .sub-toggles {
+    display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; font-size: 12.5px;
+  }
+  /* ---- inline determinant sub-block inside Matrix ---- */
+  .det-head-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 5px;
+  }
+  .det-val {
+    font-family: var(--font-serif); font-size: 19px; font-weight: 700;
+    font-variant-numeric: tabular-nums; line-height: 1.15;
+  }
+  .det-val.pos { color: #6ee7a0; }
+  .det-val.neg { color: #ff8a8a; }
+  .det-val.zero { color: #fbbf24; }
+  .det-pill {
+    font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 99px;
+    white-space: nowrap;
+  }
+  .det-pill.pos { background: rgba(110,231,160,0.14); border: 1px solid rgba(110,231,160,0.42); color: #6ee7a0; }
+  .det-pill.neg { background: rgba(255,138,138,0.14); border: 1px solid rgba(255,138,138,0.45); color: #ff8a8a; }
+  .det-pill.zero { background: rgba(251,191,36,0.15); border: 1px solid rgba(251,191,36,0.48); color: #fbbf24; }
+  .det-meta {
+    font-size: 12px; color: #b5c3e3; line-height: 1.4; margin: 0 0 6px;
+  }
+  .det-toggle {
+    font-size: 12px; color: #cfd8f0; display: inline-flex; align-items: center; gap: 6px;
+  }
+  .det-swatch {
+    width: 9px; height: 9px; border-radius: 2px; display: inline-block; flex-shrink: 0;
+  }
+  /* ---- change of basis panel ---- */
+  .cob-matrix {
+    display: inline-grid; gap: 5px; padding: 4px 8px; margin: 4px 0 8px;
+    border-inline: 2px solid #a78bfa; border-radius: 4px;
+    font-family: var(--font-serif);
+  }
+  .cob-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; display: inline-block;
+    background: #8b5cf6; box-shadow: 0 0 0 2px rgba(139,92,246,0.28);
+  }
+  .cob-coord-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    font-family: var(--font-serif); font-size: 13px; padding: 3px 0;
+    border-bottom: 1px dashed rgba(147,161,196,0.14);
+  }
+  .cob-coord-row:last-child { border-bottom: 0; }
+  /* ---- eigenvalues & eigenvectors panel ---- */
+  .eig-dot {
+    width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; display: inline-block;
+  }
+  .eig-val-pill {
+    font-family: var(--font-serif); font-size: 13px; font-weight: 700;
+    padding: 1px 7px; border-radius: 6px;
+    background: rgba(38,51,84,0.85); border: 1px solid #364978; color: #f2f5ff;
+  }
+  .lock-link {
+    background: none; border: 0; box-shadow: none; padding: 0; color: #93a1c4;
+    font-size: 12px; text-decoration: underline; margin-top: 4px;
+  }
+  .lock-link:hover { color: #e6ebf8; background: none; border: 0; }
+  /* ---- game-like key unlock animation ---- */
+  #invGate:not([hidden]), #invBody:not([hidden]), #subGate:not([hidden]), #subBody:not([hidden]), #cobGate:not([hidden]), #cobBody:not([hidden]), #eigGate:not([hidden]), #eigBody:not([hidden]), #slGate:not([hidden]), #slBody:not([hidden]) { animation: popIn .32s cubic-bezier(.22,1.2,.36,1); }
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.97); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .lock-stage {
+    position: relative; height: 68px; margin: 10px 0 6px; padding: 0 12px;
+    background: #121a30; border: 1px solid #27324f; border-radius: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+    overflow: hidden; user-select: none; touch-action: none;
+  }
+  .lock-track {
+    position: absolute; left: 58px; right: 58px; top: 50%; height: 2px;
+    background: repeating-linear-gradient(90deg, #34426a 0 6px, transparent 6px 12px);
+    transform: translateY(-50%); pointer-events: none;
+  }
+  .lock-track::after {
+    content: "› › ›"; position: absolute; inset: -9px 0 auto; text-align: center;
+    font-size: 13px; letter-spacing: 3px; color: #5b6fa3;
+    animation: nudge 1.4s ease-in-out infinite;
+  }
+  .lock-stage.unlocking .lock-track::after,
+  .lock-stage.dragging .lock-track::after { opacity: 0; }
+  @keyframes nudge {
+    0%, 100% { transform: translateX(-4px); opacity: 0.35; }
+    50%      { transform: translateX(4px);  opacity: 0.9; }
+  }
+  .drag-key {
+    position: relative; z-index: 3; width: 46px; height: 34px; cursor: grab;
+    display: grid; place-items: center; filter: drop-shadow(0 2px 6px rgba(251,191,36,0.35));
+    transform-origin: 72% 50%;
+    animation: keyBob 2s ease-in-out infinite;
+  }
+  .drag-key:active { cursor: grabbing; }
+  .lock-stage.dragging .drag-key,
+  .lock-stage.unlocking .drag-key { animation: none; }
+  .lock-stage.returning .drag-key { transition: transform .35s cubic-bezier(.34,1.56,.64,1); }
+  .lock-stage.unlocking .drag-key { transition: transform .28s cubic-bezier(.22,1.2,.36,1); }
+  @keyframes keyBob {
+    0%, 100% { transform: translate(0, 0) rotate(-6deg); }
+    50%      { transform: translate(4px, -3px) rotate(4deg); }
+  }
+  .padlock-wrap {
+    position: relative; z-index: 2; width: 48px; height: 48px;
+    display: grid; place-items: center;
+  }
+  .padlock-glow {
+    position: absolute; inset: -6px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(251,191,36,0.55), transparent 68%);
+    opacity: var(--near, 0); transition: opacity .15s; pointer-events: none;
+  }
+  .padlock { width: 38px; height: 42px; overflow: visible; }
+  .padlock .shackle {
+    transform-origin: 28px 18px;
+    transition: transform .35s cubic-bezier(.22,1.4,.36,1);
+  }
+  .lock-stage.opened .padlock .shackle { transform: translateY(-6px) rotate(28deg); }
+  .lock-stage.opened .padlock-glow { opacity: 1; background: radial-gradient(circle, rgba(110,231,160,0.65), transparent 68%); }
+  .lock-stage.shake .padlock-wrap { animation: lockShake .32s ease; }
+  @keyframes lockShake {
+    0%, 100% { transform: translateX(0) rotate(0); }
+    25%      { transform: translateX(-4px) rotate(-8deg); }
+    55%      { transform: translateX(4px) rotate(8deg); }
+    80%      { transform: translateX(-2px) rotate(-3deg); }
+  }
+  .spark {
+    position: absolute; left: 50%; top: 50%; width: 6px; height: 6px;
+    border-radius: 50%; pointer-events: none; z-index: 4;
+    animation: sparkFly .62s cubic-bezier(.16,.84,.44,1) forwards;
+  }
+  @keyframes sparkFly {
+    0%   { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) scale(0); opacity: 0; }
+  }
+  /* ---- top bar ---- */
+  body { flex-wrap: wrap; align-content: flex-start; }
+  header { width: 100%; height: 56px; display: flex; align-items: center; gap: 18px; padding: 0 16px;
+           background: #141d36; border-bottom: 1px solid #243150; }
+  header h1 { margin: 0; font-size: 18px; white-space: nowrap; }
+  header nav button { padding: 6px 16px; white-space: nowrap; }
+  header .dims { width: 120px; }
+  header .reset-layout-btn { margin-left: auto; white-space: nowrap; }
+  aside, main { height: calc(100vh - 56px); }
+  @media (min-width: 1001px) { aside { max-height: calc(100vh - 56px); top: 0; } }
+  canvas { width: min(100%, calc(100vh - 92px)); }
+  #dboard, #dline { width: min(100%, calc(100vh - 240px)); }
+  @media (max-width: 1000px) {
+    header { height: auto; flex-wrap: wrap; padding: 10px; }
+    aside, main { height: auto; width: 100%; }
+    main { flex: none; }
+  }
+
+/* ---- Subspaces (W) lab ---- */
+.sl-row { display: flex; align-items: center; gap: 6px; margin: 5px 0; font-size: 12px; color: #cfd8f3; }
+.sl-row label { width: 44px; flex: 0 0 auto; color: #9aa9cf; font-size: 11.5px; }
+.sl-row input[type="range"] { flex: 1; min-width: 0; accent-color: #3b82f6; height: 4px; }
+.sl-val { width: 42px; text-align: right; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #e7ecff; flex: 0 0 auto; }
+.sl-group-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #7f91be; margin: 10px 0 4px; }
+.sl-presets { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 8px; }
+.sl-presets button { font-size: 11.5px; padding: 3px 8px; }
+.sl-eq { background: rgba(15, 23, 42, 0.72); border: 1px solid rgba(110, 134, 198, 0.28); border-radius: 6px; padding: 6px 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; color: #e7ecff; margin: 6px 0; line-height: 1.45; }
+.sl-eq .sub { color: #9aa9cf; font-size: 11px; display: block; margin-top: 2px; }
+.sl-verdict { padding: 6px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; margin: 8px 0 6px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.sl-verdict.pass { background: rgba(16, 185, 129, 0.14); border: 1px solid rgba(52, 211, 153, 0.45); color: #6ee7b7; }
+.sl-verdict.fail { background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(248, 113, 113, 0.45); color: #fca5a5; }
+.sl-check-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 3px 0; border-bottom: 1px solid rgba(110, 134, 198, 0.12); color: #cfd8f3; }
+.sl-check-row:last-child { border-bottom: none; }
+.sl-pill { font-size: 11px; padding: 1px 7px; border-radius: 999px; font-weight: 600; }
+.sl-pill.pass { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+.sl-pill.fail { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+.sl-note { font-size: 11.2px; color: #9aa9cf; line-height: 1.4; margin: 7px 0 0; }
+.sl-seg { display: flex; gap: 4px; margin: 6px 0; }
+.sl-seg button { flex: 1; font-size: 12px; padding: 4px 8px; }
+.sl-seg button.on { background: #3b82f6; border-color: #60a5fa; color: #fff; }
+.sl-counter-btn { margin-top: 6px; width: 100%; font-size: 12px; }
+</style>
+
+<header>
+  <h1>Linear Algebra Visualizer</h1>
+  <nav class="seg">
+    <button id="tab1" onclick="openTab(1)">Transformations</button>
+    <button id="tabDot" onclick="openTab('dot')">Dot product</button>
+    <button id="tab2" onclick="openTab(2)">Vector spaces</button>
+    <button id="tab3" onclick="openTab(3)">Linear maps</button>
+  </nav>
+  <div id="matrixModes" class="seg dims">
+    <button id="m2" onclick="setMode(2)">2D</button>
+    <button id="m3" onclick="setMode(3)">3D</button>
+  </div>
+  <div id="dotModes" class="seg dims" hidden>
+    <button id="d2" class="on" onclick="Dot.setDim(false)">2D</button>
+    <button id="d3" onclick="Dot.setDim(true)">3D</button>
+  </div>
+    <button id="resetLayoutBtn" class="reset-layout-btn" type="button" onclick="resetLayout()" title="Dock all floating windows and reset section order & open states">↺ Reset layout</button>
+</header>
+
+<aside id="left">
+  <div class="rail-head">
+    <span class="rail-label">Concepts</span>
+  </div>
+  <div id="dockLeft" class="dock" data-dock="left">
+    <section class="panel-sec" id="sec-det" data-sec="det" data-home="left" data-open="true">
+      <div class="sec-bar">
+        <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Determinant section">⋮⋮</span>
+        <button class="sec-head" type="button" onclick="toggleSection('det')" aria-expanded="true">
+          <span class="sec-title">Determinant</span>
+          <span class="sec-arrow">▾</span>
+        </button>
+        <button class="sec-dock-btn" type="button" onclick="toggleFloat('det')" title="Pop out as floating window">↗</button>
+      </div>
+      <div class="sec-body" id="detBody">
+          <div id="tfDet">
+            <div class="det-head-row">
+              <span id="info" class="det-val pos">det = 1</span>
+              <span id="detPill" class="det-pill pos">Orientation preserved</span>
+            </div>
+            <p id="detMeta" class="det-meta">Area scaled by 1×</p>
+            <label class="det-toggle"><input type="checkbox" id="showDetArea" checked onchange="draw()"> <span id="detSwatch" class="det-swatch" style="background:rgba(16,185,129,0.55);border:1px solid #10b981"></span> <span id="detToggleLabel">Shade unit area</span></label>
+          </div>
+      </div>
+    </section>
+
+    <section class="panel-sec" id="sec-composition" data-sec="composition" data-home="left" data-open="true">
+      <div class="sec-bar">
+        <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Composition section">⋮⋮</span>
+        <button class="sec-head" type="button" onclick="toggleSection('composition')" aria-expanded="true">
+          <span class="sec-title">Composition</span>
+          <span class="sec-arrow">▾</span>
+        </button>
+        <button class="sec-dock-btn" type="button" onclick="toggleFloat('composition')" title="Pop out as floating window">↗</button>
+      </div>
+      <div class="sec-body" id="compositionBody">
+          <div id="compTools">
+            <p class="inv-note" style="margin:0 0 8px">Set a matrix in the Matrix tool, then add it to the list.</p>
+            <button onclick="addStep()">Add current matrix</button>
+            <ol id="list" style="padding-left:20px"></ol>
+            <p><label><input type="checkbox" id="oneByOne" checked> Show one step at a time</label></p>
+            <div class="bar">
+              <button onclick="runSteps()">Run</button>
+              <button onclick="steps.pop(); showSteps()">Remove last</button>
+              <button onclick="steps = []; showSteps()">Clear</button>
+            </div>
+            <p id="status"></p>
+          </div>
+      </div>
+    </section>
+
+    <!-- Rank, Kernel & Image section: locked until reader confirms -->
+    <section class="panel-sec" id="sec-subspaces" data-sec="subspaces" data-home="left" data-open="false">
+      <div class="sec-bar">
+        <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Rank, Kernel and Image section">⋮⋮</span>
+        <button class="sec-head" type="button" onclick="toggleSubSection()" aria-expanded="false" id="subHead">
+          <span class="sec-title">Rank, Kernel &amp; Image</span>
+          <span class="sec-arrow" id="subArrow">🔒</span>
+        </button>
+        <button class="sec-dock-btn" type="button" onclick="toggleFloat('subspaces')" title="Pop out as floating window">↗</button>
+      </div>
+      <div class="sec-body" id="subspacesBody">
+        <div id="subGate" class="card" style="margin-bottom:0" hidden>
+          <p style="margin:0;font-size:13px;line-height:1.45">Have you reached <b>Rank, Kernel &amp; Image</b> in the book yet?</p>
+          <div class="lock-stage" id="subLockStage">
+            <div class="lock-track"></div>
+            <div class="drag-key" id="subDragKey" title="Drag into the lock, or click to unlock!">
+              <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                <circle cx="10" cy="12" r="7" stroke="#fbbf24" stroke-width="3" fill="#2a2415"/>
+                <circle cx="9" cy="12" r="2" fill="#fbbf24"/>
+                <path d="M17 12h23M33 12v6M38 12v4" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="padlock-wrap" id="subPadlockWrap">
+              <div class="padlock-glow"></div>
+              <svg class="padlock" viewBox="0 0 38 42" fill="none">
+                <path class="shackle" d="M11 19v-6a8 8 0 0 1 16 0v6" stroke="#93a1c4" stroke-width="3.6" stroke-linecap="round"/>
+                <rect x="6" y="17" width="26" height="21" rx="5" fill="#243367" stroke="#6d8cff" stroke-width="2"/>
+                <circle cx="19" cy="26" r="3" fill="#0b1020"/>
+                <path d="M19 28v5" stroke="#0b1020" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="bar" style="justify-content:space-between">
+            <span id="subLockHint" style="font-size:12px;color:#93a1c4">Drag key into lock (or click)</span>
+            <button onclick="closeSubGate()" style="font-size:12px;padding:4px 10px">Not yet</button>
+          </div>
+        </div>
+        <div id="subBody" hidden>
+          <div class="sub-toggles">
+            <label><input type="checkbox" id="showKernel" checked onchange="draw()"> <span class="sub-dot ker"></span> Show kernel space</label>
+            <label><input type="checkbox" id="showImage" checked onchange="draw()"> <span class="sub-dot im"></span> Show image (column space)</label>
+          </div>
+          <div id="subspacesInfo"></div>
+          <button class="lock-link" onclick="lockSub()">Lock this section again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Invertibility section: locked until reader confirms -->
+    <section class="panel-sec" id="sec-inverse" data-sec="inverse" data-home="left" data-open="false">
+      <div class="sec-bar">
+        <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Invertibility section">⋮⋮</span>
+        <button class="sec-head" type="button" onclick="toggleInvSection()" aria-expanded="false" id="invHead">
+          <span class="sec-title">Invertibility (M vs M⁻¹)</span>
+          <span class="sec-arrow" id="invArrow">🔒</span>
+        </button>
+        <button class="sec-dock-btn" type="button" onclick="toggleFloat('inverse')" title="Pop out as floating window">↗</button>
+      </div>
+      <div class="sec-body" id="invSecBody">
+        <div id="invGate" class="card" style="margin-bottom:0" hidden>
+          <p style="margin:0;font-size:13px;line-height:1.45">Have you reached <b>Invertibility</b> in the book yet?</p>
+          <div class="lock-stage" id="lockStage">
+            <div class="lock-track"></div>
+            <div class="drag-key" id="dragKey" title="Drag into the lock, or click to unlock!">
+              <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                <circle cx="10" cy="12" r="7" stroke="#fbbf24" stroke-width="3" fill="#2a2415"/>
+                <circle cx="9" cy="12" r="2" fill="#fbbf24"/>
+                <path d="M17 12h23M33 12v6M38 12v4" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="padlock-wrap" id="padlockWrap">
+              <div class="padlock-glow"></div>
+              <svg class="padlock" viewBox="0 0 38 42" fill="none">
+                <path class="shackle" d="M11 19v-6a8 8 0 0 1 16 0v6" stroke="#93a1c4" stroke-width="3.6" stroke-linecap="round"/>
+                <rect x="6" y="17" width="26" height="21" rx="5" fill="#243367" stroke="#6d8cff" stroke-width="2"/>
+                <circle cx="19" cy="26" r="3" fill="#0b1020"/>
+                <path d="M19 28v5" stroke="#0b1020" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="bar" style="justify-content:space-between">
+            <span id="lockHint" style="font-size:12px;color:#93a1c4">Drag key into lock (or click)</span>
+            <button onclick="closeInvGate()" style="font-size:12px;padding:4px 10px">Not yet</button>
+          </div>
+        </div>
+        <div id="invBody" hidden>
+          <div class="bar" id="invTools">
+            <button id="btnUndo" onclick="undoTransform()">Undo</button>
+            <button id="btnShowInv" onclick="showInverse()">Show M⁻¹</button>
+          </div>
+          <p id="invCompNote" class="inv-note" hidden>Switch to Single mode to animate Undo / M⁻¹.</p>
+          <p id="invStatus" class="inv-note"></p>
+          <div id="invCompare" class="card" style="margin-top:8px"></div>
+          <button class="lock-link" onclick="lockInv()">Lock this section again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Change of Basis section: locked until reader confirms -->
+    <section class="panel-sec" id="sec-cob" data-sec="cob" data-home="left" data-open="false">
+      <div class="sec-bar">
+        <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Change of Basis section">⋮⋮</span>
+        <button class="sec-head" type="button" onclick="toggleCobSection()" aria-expanded="false" id="cobHead">
+          <span class="sec-title">Change of Basis (B)</span>
+          <span class="sec-arrow" id="cobArrow">🔒</span>
+        </button>
+        <button class="sec-dock-btn" type="button" onclick="toggleFloat('cob')" title="Pop out as floating window">↗</button>
+      </div>
+      <div class="sec-body" id="cobSecBody">
+        <div id="cobGate" class="card" style="margin-bottom:0" hidden>
+          <p style="margin:0;font-size:13px;line-height:1.45">Have you reached <b>Change of Basis</b> in the book yet?</p>
+          <div class="lock-stage" id="cobLockStage">
+            <div class="lock-track"></div>
+            <div class="drag-key" id="cobDragKey" title="Drag into the lock, or click to unlock!">
+              <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                <circle cx="10" cy="12" r="7" stroke="#fbbf24" stroke-width="3" fill="#2a2415"/>
+                <circle cx="9" cy="12" r="2" fill="#fbbf24"/>
+                <path d="M17 12h23M33 12v6M38 12v4" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="padlock-wrap" id="cobPadlockWrap">
+              <div class="padlock-glow"></div>
+              <svg class="padlock" viewBox="0 0 38 42" fill="none">
+                <path class="shackle" d="M11 19v-6a8 8 0 0 1 16 0v6" stroke="#93a1c4" stroke-width="3.6" stroke-linecap="round"/>
+                <rect x="6" y="17" width="26" height="21" rx="5" fill="#243367" stroke="#6d8cff" stroke-width="2"/>
+                <circle cx="19" cy="26" r="3" fill="#0b1020"/>
+                <path d="M19 28v5" stroke="#0b1020" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="bar" style="justify-content:space-between">
+            <span id="cobLockHint" style="font-size:12px;color:#93a1c4">Drag key into lock (or click)</span>
+            <button onclick="closeCobGate()" style="font-size:12px;padding:4px 10px">Not yet</button>
+          </div>
+        </div>
+        <div id="cobBody" hidden>
+          <div style="font-size:11.5px;color:#a7b6da;margin:0 0 5px">Coordinate system (grid &amp; vectors)</div>
+          <div class="seg" style="margin-bottom:10px">
+            <button id="coordStdBtn" class="on" type="button" onclick="setCoordSystem('std')">Standard (î, ĵ)</button>
+            <button id="coordBBtn" type="button" onclick="setCoordSystem('B')">Basis B (b₁, b₂)</button>
+          </div>
+          <p style="font-size:12px;color:#9aa9cf;margin:0 0 6px">Columns of <b>P</b> define the basis vectors b₁, b₂<span id="cobB3Note" hidden>, b₃</span>.</p>
+          <div id="cobMatrix" class="cob-matrix"></div>
+          <div class="bar" style="margin-bottom:8px">
+            <button onclick="useMatrixAsBasis()" style="font-size:12px;padding:4px 9px">Use M as B</button>
+            <button onclick="resetBasisToDefault()" style="font-size:12px;padding:4px 9px">Default B</button>
+            <button onclick="resetBasisToI()" style="font-size:12px;padding:4px 9px">Reset to I</button>
+          </div>
+          <div id="cobInfo"></div>
+          <button class="lock-link" onclick="lockCob()">Lock this section again</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Eigenvalues & Eigenvectors section: locked until reader confirms -->
+    <section class="panel-sec" id="sec-eigen" data-sec="eigen" data-home="left" data-open="false">
+      <div class="sec-bar">
+        <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Eigenvalues and Eigenvectors section">⋮⋮</span>
+        <button class="sec-head" type="button" onclick="toggleEigSection()" aria-expanded="false" id="eigHead">
+          <span class="sec-title">Eigenvalues &amp; Eigenvectors</span>
+          <span class="sec-arrow" id="eigArrow">🔒</span>
+        </button>
+        <button class="sec-dock-btn" type="button" onclick="toggleFloat('eigen')" title="Pop out as floating window">↗</button>
+      </div>
+      <div class="sec-body" id="eigSecBody">
+        <div id="eigGate" class="card" style="margin-bottom:0" hidden>
+          <p style="margin:0;font-size:13px;line-height:1.45">Have you reached <b>Eigenvalues &amp; Eigenvectors</b> in the book yet?</p>
+          <div class="lock-stage" id="eigLockStage">
+            <div class="lock-track"></div>
+            <div class="drag-key" id="eigDragKey" title="Drag into the lock, or click to unlock!">
+              <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                <circle cx="10" cy="12" r="7" stroke="#fbbf24" stroke-width="3" fill="#2a2415"/>
+                <circle cx="9" cy="12" r="2" fill="#fbbf24"/>
+                <path d="M17 12h23M33 12v6M38 12v4" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="padlock-wrap" id="eigPadlockWrap">
+              <div class="padlock-glow"></div>
+              <svg class="padlock" viewBox="0 0 38 42" fill="none">
+                <path class="shackle" d="M11 19v-6a8 8 0 0 1 16 0v6" stroke="#93a1c4" stroke-width="3.6" stroke-linecap="round"/>
+                <rect x="6" y="17" width="26" height="21" rx="5" fill="#243367" stroke="#6d8cff" stroke-width="2"/>
+                <circle cx="19" cy="26" r="3" fill="#0b1020"/>
+                <path d="M19 28v5" stroke="#0b1020" stroke-width="2.6" stroke-linecap="round"/>
+              </svg>
+            </div>
+          </div>
+          <div class="bar" style="justify-content:space-between">
+            <span id="eigLockHint" style="font-size:12px;color:#93a1c4">Drag key into lock (or click)</span>
+            <button onclick="closeEigGate()" style="font-size:12px;padding:4px 10px">Not yet</button>
+          </div>
+        </div>
+        <div id="eigBody" hidden>
+          <div class="sub-toggles" style="margin-bottom:6px">
+            <label><input type="checkbox" id="showEigen" checked onchange="draw()"> <span class="eig-dot" style="background:#e11d48;box-shadow:0 0 0 2px rgba(225,29,72,0.28)"></span> Show eigenlines &amp; λu arrows</label>
+          </div>
+          <p class="inv-note" style="margin:0 0 8px">The translucent arrow shows <b>λu</b> — the unit-length eigenvector <b>u</b> after scaling by <b>λ</b> (length = |λ|, flipped if λ &lt; 0).</p>
+          <div id="eigInfo"></div>
+          <button class="lock-link" onclick="lockEig()">Lock this section again</button>
+        </div>
+      </div>
+    </section>
+
+      <section class="panel-sec" id="sec-combo" data-sec="combo" data-home="left" data-open="false">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Linear combination section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('combo')" aria-expanded="false">
+            <span class="sec-title">Linear combination</span>
+            <span class="sec-arrow">▸</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('combo')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <label><input type="checkbox" id="showCombo" checked onchange="draw()"> Show w</label><br>
+          <label style="margin-top:4px"><input type="checkbox" id="useWeights" onchange="listVectors()"> Use weights</label>
+          <p id="combo" style="margin:8px 0 0"></p>
+        </div>
+      </section>
+
+      <section class="panel-sec" id="sec-dep" data-sec="dep" data-home="left" data-open="false">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Linear dependence section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('dep')" aria-expanded="false">
+            <span class="sec-title">Linear dependence</span>
+            <span class="sec-arrow">▸</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('dep')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <p id="dep" style="margin:0"></p>
+        </div>
+      </section>
+
+      <section class="panel-sec" id="sec-sublab" data-sec="sublab" data-home="left" data-open="false">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Subspaces (W) section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSublabSection()" aria-expanded="false" id="slHead">
+            <span class="sec-title">Subspaces (W)</span>
+            <span class="sec-arrow" id="slArrow">🔒</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('sublab')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body" id="slSecBody">
+          <div id="slGate" class="card" style="margin-bottom:0" hidden>
+            <p style="margin:0;font-size:13px;line-height:1.45">Have you reached <b>Subspaces</b> in the book yet?</p>
+            <div class="lock-stage" id="slLockStage">
+              <div class="lock-track"></div>
+              <div class="drag-key" id="slDragKey" title="Drag into the lock, or click to unlock!">
+                <svg width="44" height="24" viewBox="0 0 44 24" fill="none">
+                  <circle cx="10" cy="12" r="7" stroke="#fbbf24" stroke-width="3" fill="#2a2415"/>
+                  <circle cx="9" cy="12" r="2" fill="#fbbf24"/>
+                  <path d="M17 12h23M33 12v6M38 12v4" stroke="#fbbf24" stroke-width="3" stroke-linecap="round"/>
+                </svg>
+              </div>
+              <div class="padlock-wrap" id="slPadlockWrap">
+                <div class="padlock-glow"></div>
+                <svg class="padlock" viewBox="0 0 38 42" fill="none">
+                  <path class="shackle" d="M11 19v-6a8 8 0 0 1 16 0v6" stroke="#93a1c4" stroke-width="3.6" stroke-linecap="round"/>
+                  <rect x="6" y="17" width="26" height="21" rx="5" fill="#243367" stroke="#6d8cff" stroke-width="2"/>
+                  <circle cx="19" cy="26" r="3" fill="#0b1020"/>
+                  <path d="M19 28v5" stroke="#0b1020" stroke-width="2.6" stroke-linecap="round"/>
+                </svg>
+              </div>
+            </div>
+            <div class="bar" style="justify-content:space-between">
+              <span id="slLockHint" style="font-size:12px;color:#93a1c4">Drag key into lock (or click)</span>
+              <button type="button" onclick="closeSublabGate()" style="font-size:12px;padding:4px 10px">Not yet</button>
+            </div>
+          </div>
+          <div id="slBody" hidden>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:#e7ecff;cursor:pointer;margin-bottom:6px">
+            <input type="checkbox" id="slShow" onchange="SubLab.toggleShow()"> Show subspace W on canvas
+          </label>
+          <div id="slTypeSeg" class="sl-seg" hidden>
+            <button type="button" id="slTypeLine" class="on" onclick="SubLab.set3DType('line')">Line</button>
+            <button type="button" id="slTypePlane" onclick="SubLab.set3DType('plane')">Plane</button>
+          </div>
+          <div id="slPresets" class="sl-presets"></div>
+          <div id="slEq" class="sl-eq"></div>
+
+          <div class="sl-group-title">Anchor point p</div>
+          <div class="sl-row"><label for="slPx">p<sub>x</sub></label><input id="slPx" type="range" min="-3" max="3" step="0.25" value="0" oninput="SubLab.readUI()"><span class="sl-val" id="slPxV">0</span></div>
+          <div class="sl-row"><label for="slPy">p<sub>y</sub></label><input id="slPy" type="range" min="-3" max="3" step="0.25" value="0" oninput="SubLab.readUI()"><span class="sl-val" id="slPyV">0</span></div>
+          <div class="sl-row" id="slPzRow" hidden><label for="slPz">p<sub>z</sub></label><input id="slPz" type="range" min="-3" max="3" step="0.25" value="0" oninput="SubLab.readUI()"><span class="sl-val" id="slPzV">0</span></div>
+
+          <div id="sl2DTiltWrap">
+            <div class="sl-group-title">Direction (drag tilt handle or slide)</div>
+            <div class="sl-row"><label for="slAng">tilt</label><input id="slAng" type="range" min="-180" max="180" step="1" value="63" oninput="SubLab.readUI()"><span class="sl-val" id="slAngV">63°</span></div>
+          </div>
+          <div id="sl3DTiltWrap" hidden>
+            <div class="sl-group-title" id="sl3DTiltTitle">Direction d</div>
+            <div class="sl-row"><label for="slTheta">turn θ</label><input id="slTheta" type="range" min="-180" max="180" step="1" value="63" oninput="SubLab.readUI()"><span class="sl-val" id="slThetaV">63°</span></div>
+            <div class="sl-row"><label for="slPhi">tilt φ</label><input id="slPhi" type="range" min="-89" max="89" step="1" value="53" oninput="SubLab.readUI()"><span class="sl-val" id="slPhiV">53°</span></div>
+            <label id="slShowNWrap" hidden style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:#9aa9cf;cursor:pointer;margin:4px 0 2px">
+              <input type="checkbox" id="slShowN" onchange="SubLab.readUI()"> Show normal vector n
+            </label>
+          </div>
+
+          <div class="sl-group-title" id="slVecTitle">Test vectors on W</div>
+          <div class="sl-row"><label for="slU1" id="slU1L">u (t)</label><input id="slU1" type="range" min="-3" max="3" step="0.25" value="1" oninput="SubLab.readUI()"><span class="sl-val" id="slU1V">1</span></div>
+          <div class="sl-row" id="slU2Row" hidden><label for="slU2">u<sub>y</sub></label><input id="slU2" type="range" min="-3" max="3" step="0.25" value="0.5" oninput="SubLab.readUI()"><span class="sl-val" id="slU2V">0.5</span></div>
+          <div class="sl-row"><label for="slV1" id="slV1L">v (t)</label><input id="slV1" type="range" min="-3" max="3" step="0.25" value="-0.75" oninput="SubLab.readUI()"><span class="sl-val" id="slV1V">-0.75</span></div>
+          <div class="sl-row" id="slV2Row" hidden><label for="slV2">v<sub>y</sub></label><input id="slV2" type="range" min="-3" max="3" step="0.25" value="1" oninput="SubLab.readUI()"><span class="sl-val" id="slV2V">1</span></div>
+          <div class="sl-row"><label for="slC">scalar c</label><input id="slC" type="range" min="-2" max="2" step="0.25" value="1.5" oninput="SubLab.readUI()"><span class="sl-val" id="slCV">1.5</span></div>
+          <div id="slVecCoords" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.8px;color:#9aa9cf;margin:4px 0 2px;line-height:1.45"></div>
+
+          <div id="slVerdict" class="sl-verdict pass"></div>
+          <div id="slChecks"></div>
+          <button type="button" id="slCounterBtn" class="sl-counter-btn" onclick="SubLab.showCounterexample()" hidden>Show counterexample</button>
+          <p class="sl-note">One red test disproves closure, while green tests alone don't prove it — exact check tests whether W passes through the origin.</p>
+          <button class="lock-link" onclick="lockSublab()">Lock this section again</button>
+          </div>
+        </div>
+      </section>
+  </div>
+  <div id="panelDot" class="panel" hidden>
+    <div id="dockDot" class="dock" data-dock="dot">
+      <section class="panel-sec" id="sec-dotvec" data-sec="dotvec" data-home="dot" data-view="dot" data-open="true">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Vectors section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('dotvec')" aria-expanded="true">
+            <span class="sec-title">Vectors</span>
+            <span class="sec-arrow">▾</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('dotvec')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <p id="dotVecHint" style="font-size:12.5px;color:#9aa9cf;margin:0 0 8px">Type, or drag the tips.</p>
+          <div class="dot-vec-row">u = ⟨<input id="dux" type="number" step="any">,<input id="duy" type="number" step="any"><span id="zu" hidden>,<input id="duz" type="number" step="any"></span>⟩</div>
+          <div class="dot-vec-row">v = ⟨<input id="dvx" type="number" step="any">,<input id="dvy" type="number" step="any"><span id="zv" hidden>,<input id="dvz" type="number" step="any"></span>⟩</div>
+          <button style="margin-top:4px" onclick="Dot.normalize()">Make u a unit vector</button>
+        </div>
+      </section>
+
+      <section class="panel-sec" id="sec-dotproj" data-sec="dotproj" data-home="dot" data-view="dot" data-open="false">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Projection and duality section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('dotproj')" aria-expanded="false">
+            <span class="sec-title">Projection and duality</span>
+            <span class="sec-arrow">▸</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('dotproj')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <button onclick="Dot.play()">Squish onto the line of u</button>
+          <input id="squish" type="range" min="0" max="1" step="0.01" value="0" oninput="Dot.draw()">
+        </div>
+      </section>
+
+      <section class="panel-sec" id="sec-dot3d" data-sec="dot3d" data-home="dot" data-view="dot" data-open="false" hidden>
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag 3D extras section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('dot3d')" aria-expanded="false">
+            <span class="sec-title">3D extras</span>
+            <span class="sec-arrow">▸</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('dot3d')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <p style="font-size:12.5px;color:#9aa9cf;margin:0 0 8px">Drag the canvas to rotate.</p>
+          <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px">
+            <label><input type="checkbox" id="dplane" checked onchange="Dot.draw()"> Level plane</label>
+            <label><input type="checkbox" id="dgrid" onchange="Dot.draw()"> Grid</label>
+          </div>
+          <label style="display:block;font-size:12.5px;color:#a7b6da">Slide the plane</label>
+          <input id="level" type="range" min="-3" max="3" step="0.1" value="0" oninput="Dot.draw()">
+        </div>
+      </section>
+
+      <section class="panel-sec" id="sec-dotval" data-sec="dotval" data-home="dot" data-view="dot" data-open="false">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Values section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('dotval')" aria-expanded="false">
+            <span class="sec-title">Values</span>
+            <span class="sec-arrow">▸</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('dotval')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <div id="dinfo"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<main id="gmain"><canvas id="board" width="600" height="600"></canvas></main>
+<main id="dmain" hidden>
+  <canvas id="dboard" width="600" height="600"></canvas>
+  <canvas id="dline" width="600" height="110"></canvas>
+</main>
+
+<aside class="right" id="right">
+  <div class="rail-head">
+    <span class="rail-label">Tools</span>
+  </div>
+  <div id="dotTools" hidden>
+    <h2>Zoom</h2>
+    <div class="bar">
+      <button onclick="Dot.zoom(1.25)">Zoom in</button>
+      <button onclick="Dot.zoom(0.8)">Zoom out</button>
+      <button onclick="Dot.home()">Recenter</button>
+    </div>
+  </div>
+  <div id="panelSandbox" class="panel">
+    <div id="dockRight" class="dock" data-dock="right">
+    <!-- Matrix (+ merged Presets) -->
+    <section class="panel-sec" id="sec-matrix" data-sec="matrix" data-home="right" data-open="true">
+      <div class="sec-bar">
+        <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag Matrix section">⋮⋮</span>
+        <button class="sec-head" type="button" onclick="toggleSection('matrix')" aria-expanded="true">
+          <span class="sec-title">Matrix</span>
+          <span class="sec-arrow">▾</span>
+        </button>
+        <button class="sec-dock-btn" type="button" onclick="toggleFloat('matrix')" title="Pop out as floating window">↗</button>
+      </div>
+      <div class="sec-body">
+        <p style="margin:0 0 8px"><label><input type="checkbox" id="transformOn" checked onchange="toggleTransform()"> Transformation mode</label></p>
+        <div id="tfMatrix">
+          <p style="font-size:12.5px;color:#9aa9cf;margin:0 0 8px" id="matrixHint">Drag the tips of î and ĵ, or enter coordinates.</p>
+          <div id="matrix"></div>
+          <div class="bar" id="singleTools">
+            <button onclick="play()">Transform</button>
+            <button onclick="reset()">Reset</button>
+          </div>
+          <div class="sub-block" id="tfPresets">
+            <div class="sub-head">Presets</div>
+            <div class="bar" id="presets"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+      <section class="panel-sec" id="sec-newvec" data-sec="newvec" data-home="right" data-open="false">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag New vector section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('newvec')" aria-expanded="false">
+            <span class="sec-title">Vectors</span>
+            <span class="sec-arrow">▸</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('newvec')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <div class="bar">
+            <input type="number" id="vx" value="2" step="any">
+            <input type="number" id="vy" value="1" step="any">
+            <input type="number" id="vz" value="0" step="any">
+            <button onclick="addVector()">Add</button>
+          </div>
+          <p style="margin:10px 0 6px"><button onclick="vecs = []; listVectors()">Clear all vectors</button></p>
+          <div id="vectors"></div>
+        </div>
+      </section>
+
+      <section class="panel-sec" id="sec-view" data-sec="view" data-home="right" data-open="false">
+        <div class="sec-bar">
+          <span class="drag-grip" title="Drag to reorder, or pull onto the canvas to float" aria-label="Drag View section">⋮⋮</span>
+          <button class="sec-head" type="button" onclick="toggleSection('view')" aria-expanded="false">
+            <span class="sec-title">View</span>
+            <span class="sec-arrow">▸</span>
+          </button>
+          <button class="sec-dock-btn" type="button" onclick="toggleFloat('view')" title="Pop out as floating window">↗</button>
+        </div>
+        <div class="sec-body">
+          <div class="bar" style="margin-bottom:8px">
+            <button onclick="zoom(1.25)">Zoom in</button>
+            <button onclick="zoom(0.8)">Zoom out</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <label><input type="checkbox" id="ghost" checked onchange="draw()"> Show original</label>
+            <label><input type="checkbox" id="showGrid" checked onchange="draw()"> Show grid</label>
+            <label><input type="checkbox" id="showBasis" checked onchange="draw()"> Show standard basis</label>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</aside>
+
+<div id="floatLayer"></div>
+
+<script>
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+const colors = ["green", "royalblue", "darkorange"];   // î, ĵ, k̂
+
+let n, M, unit, pan, yaw, pitch, anim;
+
+const identity = () => Array.from({length: n}, (_, i) =>
+  Array.from({length: n}, (_, j) => +(i === j)));
+
+// ---- math ----
+const apply = (A, v) => A.map(row => row.reduce((s, a, j) => s + a * v[j], 0));
+
+function det(A) {
+  if (A.length === 2) return A[0][0]*A[1][1] - A[0][1]*A[1][0];
+  const [[a,b,c],[d,e,f],[g,h,i]] = A;
+  return a*(e*i - f*h) - b*(d*i - f*g) + c*(d*h - e*g);
+}
+
+// exact inverse for 2×2 and 3×3 (returns null if det is 0)
+function inverse(A) {
+  const D = det(A);
+  if (Math.abs(D) < 1e-8) return null;
+  if (A.length === 2) {
+    const [[a, b], [c, d]] = A;
+    return [[d/D, -b/D], [-c/D, a/D]];
+  }
+  const [[a,b,c],[d,e,f],[g,h,i]] = A;
+  return [
+    [(e*i - f*h)/D, (c*h - b*i)/D, (b*f - c*e)/D],
+    [(f*g - d*i)/D, (a*i - c*g)/D, (c*d - a*f)/D],
+    [(d*h - e*g)/D, (b*g - a*h)/D, (a*e - b*d)/D]
+  ];
+}
+
+const isIdentity = A => {
+  const I = identity();
+  return A.every((row, i) => row.every((x, j) => Math.abs(x - I[i][j]) < 1e-4));
+};
+
+// ---- math coordinates to screen coordinates ----
+function toScreen([x, y, z = 0]) {
+  if (n === 3) {   // turn around the z-axis, then tilt
+    const x1 = x*Math.cos(yaw) - y*Math.sin(yaw);
+    const y1 = x*Math.sin(yaw) + y*Math.cos(yaw);
+    const depth = y1*Math.cos(pitch) - z*Math.sin(pitch);
+    const near = 12 / Math.max(3, 12 + depth * unit / 70);
+    [x, y] = [x1 * near, (z*Math.cos(pitch) + y1*Math.sin(pitch)) * near];
+  }
+  return [300 + pan[0] + x*unit, 300 + pan[1] - y*unit];
+}
+
+// ---- drawing ----
+function path(points, color, width = 1) {
+  ctx.beginPath();
+  points.forEach(p => ctx.lineTo(...toScreen(apply(M, p))));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+function arrow(v, color, label) {
+  path([v.map(() => 0), v], color, 3);
+  const [x, y] = toScreen(apply(M, v));
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 5, 0, 7);
+  ctx.fill();
+  ctx.font = "16px Georgia";
+  ctx.fillText(label, x + 8, y - 8);
+}
+
+// grid spacing that stays readable: 1, 2 or 5 times a power of ten
+function spacing(px = 80) {
+  const raw = px / unit;                    // aim for about 80 px per big cell
+  const p = 10 ** Math.floor(Math.log10(raw));
+  const m = [1, 2, 5, 10].find(m => m * p >= raw);
+  return { major: m * p, parts: m === 2 ? 4 : 5 };
+}
+
+const format = v => String(+v.toPrecision(6));
+
+// draw every grid line between lo and hi, in each direction
+function gridLines(lo, hi, parts, step, map, light, dark) {
+  for (const axis of [0, 1]) {
+    const other = 1 - axis;
+    const first = Math.floor(lo[axis] / step), last = Math.ceil(hi[axis] / step);
+    const skip = Math.max(1, Math.ceil((last - first) / 300));   // safety limit
+    for (let k = first; k <= last; k += skip) {
+      const a = [0, 0], b = [0, 0];
+      a[axis] = b[axis] = k * step;
+      a[other] = lo[other];
+      b[other] = hi[other];
+      ctx.beginPath();
+      ctx.moveTo(...toScreen(map(a)));
+      ctx.lineTo(...toScreen(map(b)));
+      ctx.strokeStyle = k % parts === 0 ? dark : light;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+}
+
+function grid2D() {
+  const { major, parts } = spacing();
+  const step = major / parts;
+  const corners = [[0,0], [600,0], [0,600], [600,600]].map(([sx, sy]) =>
+    [(sx - 300 - pan[0]) / unit, (300 + pan[1] - sy) / unit]);
+  const bounds = pts => [[0,1].map(i => Math.min(...pts.map(p => p[i]))),
+                         [0,1].map(i => Math.max(...pts.map(p => p[i])))];
+
+  // fixed grid behind, for reading off numbers
+  const [lo, hi] = bounds(corners);
+  gridLines(lo, hi, parts, step, p => p, "#eef0f4", "#d5d8e2");
+
+  // transformed grid: undo M on the corners to find which lines are visible
+  const d = det(M);
+  const [[a, b], [c, e]] = M;
+  const back = Math.abs(d) > 0.01
+    ? corners.map(([x, y]) => [(e*x - b*y) / d, (a*y - c*x) / d])
+    : corners.map(([x, y]) => [3*x, 3*y]);
+  const [lo2, hi2] = bounds(back);
+  if ($("showGrid").checked && !usingBasisB()) gridLines(lo2, hi2, parts, step, p => apply(M, p),
+    similarityStep === 3 ? "#e9d5ff" : "#cfdcf5", similarityStep === 3 ? "#a855f7" : "#7f9bd8");
+
+  // axes and numbers
+  const [ox, oy] = toScreen([0, 0]);
+  ctx.strokeStyle = "#667";
+  ctx.beginPath();
+  ctx.moveTo(0, oy); ctx.lineTo(600, oy);
+  ctx.moveTo(ox, 0); ctx.lineTo(ox, 600);
+  ctx.stroke();
+
+  ctx.font = "13px Georgia";
+  ctx.fillStyle = "#333";
+  const ly = Math.min(590, Math.max(14, oy + 15));   // keep labels on screen
+  const lx = Math.min(540, Math.max(4, ox + 5));
+  for (let k = Math.ceil(lo[0] / major); k * major <= hi[0]; k++)
+    if (k) ctx.fillText(format(k * major), toScreen([k * major, 0])[0] - 6, ly);
+  for (let k = Math.ceil(lo[1] / major); k * major <= hi[1]; k++)
+    if (k) ctx.fillText(format(k * major), lx, toScreen([0, k * major])[1] + 4);
+}
+
+// the shape before the transformation, dashed
+function drawGhost() {
+  const saved = M;
+  M = identity();
+  ctx.setLineDash([5, 5]);
+  const corners = n === 2 ? [[0,0], [1,0], [1,1], [0,1]]
+    : [0,1,2,3,4,5,6,7].map(k => [k & 1, (k >> 1) & 1, (k >> 2) & 1]);
+  corners.forEach(p => corners.forEach(q => {      // join neighbouring corners
+    if (p.reduce((sum, v, i) => sum + Math.abs(v - q[i]), 0) === 1)
+      path([p, q], "#555", 1.5);
+  }));
+  M.forEach(e => path([e.map(() => 0), e], usingBasisB() ? "rgba(85,85,85,0.55)" : "#555", 3));   // original basis
+  ctx.setLineDash([]);
+  if (usingBasisB()) {
+    ctx.save();
+    ctx.font = "italic 13px Georgia, serif";
+    ctx.fillStyle = "rgba(90,90,105,0.72)";
+    const labels = ["î", "ĵ", "k̂"];
+    M.forEach((e, i) => {
+      const [gx, gy] = toScreen(e);
+      ctx.fillText(labels[i], gx + 6, gy + 12);
+    });
+    ctx.restore();
+  }
+  M = saved;
+}
+
+function sharpen() {      // match the canvas pixels to the screen's pixels
+  const size = Math.round(canvas.clientWidth * (globalThis.devicePixelRatio || 1));
+  if (!size) return;
+  if (canvas.width !== size) canvas.width = canvas.height = size;
+  ctx.setTransform(size / 600, 0, 0, size / 600, 0, 0);   // keep drawing in 600 units
+}
+
+// fixed 3D axes with numbers, so you can tell the octants apart
+function drawAxes(step) {
+  const saved = M;
+  M = identity();
+  ctx.font = "13px Georgia";
+  ctx.fillStyle = "#333";
+  ["x", "y", "z"].forEach((name, axis) => {
+    const point = v => [0, 1, 2].map(i => i === axis ? v : 0);
+    path([point(-3 * step), point(0)], "#99a", 1);      // negative side is lighter
+    path([point(0), point(3 * step)], "#445", 1.5);
+    for (const k of [-2, -1, 1, 2])
+      ctx.fillText(format(k * step), ...toScreen(point(k * step)));
+    ctx.fillText(name, ...toScreen(point(3.2 * step)));
+  });
+  M = saved;
+}
+
+// ---- invertibility comparison panel ----
+function matHTML(A, label) {
+  const cells = A.flat().map(x => `<span>${Math.abs(x) < 1e-9 ? 0 : +x.toFixed(2)}</span>`).join("");
+  return `<div class="mat-box">
+    <div class="mat-view" style="grid-template-columns:repeat(${n}, auto)">${cells}</div>
+    <span>${label}</span>
+  </div>`;
+}
+
+// ---- rank, kernel (null space) & image (column space) ----
+function computeRREF(A) {
+  const m = A.length, cols = A[0].length;
+  const R = A.map(row => row.slice());
+  const maxAbs = Math.max(1, ...R.flat().map(Math.abs));
+  const eps = 1e-7 * maxAbs;
+  const pivotCols = [];
+  let r = 0;
+  for (let c = 0; c < cols && r < m; c++) {
+    let best = r;
+    for (let i = r + 1; i < m; i++) {
+      if (Math.abs(R[i][c]) > Math.abs(R[best][c])) best = i;
+    }
+    if (Math.abs(R[best][c]) <= eps) continue;
+    [R[r], R[best]] = [R[best], R[r]];
+    const piv = R[r][c];
+    for (let j = c; j < cols; j++) R[r][j] /= piv;
+    for (let i = 0; i < m; i++) {
+      if (i === r) continue;
+      const factor = R[i][c];
+      if (Math.abs(factor) > eps) {
+        for (let j = c; j < cols; j++) R[i][j] -= factor * R[r][j];
+      }
+    }
+    pivotCols.push(c);
+    r++;
+  }
+  const freeCols = [];
+  for (let c = 0; c < cols; c++) if (!pivotCols.includes(c)) freeCols.push(c);
+  for (let i = 0; i < m; i++)
+    for (let j = 0; j < cols; j++)
+      if (Math.abs(R[i][j]) < eps) R[i][j] = 0;
+  return { R, pivotCols, freeCols, eps };
+}
+
+function cleanNum(x) {
+  return Math.abs(x) < 1e-7 ? 0 : +x.toFixed(3);
+}
+
+function fmtSubVec(v) {
+  return "⟨" + v.map(cleanNum).join(", ") + "⟩";
+}
+
+function orthonormalize(vectors) {
+  const out = [];
+  for (const raw of vectors) {
+    let v = raw.slice();
+    for (const u of out) {
+      const f = v.reduce((s, x, i) => s + x * u[i], 0);
+      v = v.map((x, i) => x - f * u[i]);
+    }
+    const len = Math.hypot(...v);
+    if (len > 1e-7) out.push(v.map(x => x / len));
+  }
+  return out;
+}
+
+function analyzeSubspaces(A) {
+  const dim = A.length;
+  const { R, pivotCols, freeCols } = computeRREF(A);
+  const rank = pivotCols.length;
+  const nullity = dim - rank;
+  const colBasis = pivotCols.map(c => A.map(row => cleanNum(row[c])));
+  const kerBasis = freeCols.map(f => {
+    const vec = Array(dim).fill(0);
+    vec[f] = 1;
+    pivotCols.forEach((p, rowIdx) => {
+      const val = -R[rowIdx][f];
+      vec[p] = cleanNum(val);
+    });
+    return vec;
+  });
+  return {
+    dim,
+    rank,
+    nullity,
+    fullRank: rank === dim,
+    colBasis,
+    kerBasis,
+    colOrtho: orthonormalize(colBasis),
+    kerOrtho: orthonormalize(kerBasis)
+  };
+}
+
+function getAnalysisMatrix() {
+  if (composite) {
+    if (!steps.length) return identity();
+    return isIdentity(M) ? steps.reduce((acc, A) => multiply(A, acc), identity()) : M;
+  }
+  return readMatrix();
+}
+
+function spaceLabel(subDim, ambientDim) {
+  const spaceName = ambientDim === 2 ? "ℝ²" : "ℝ³";
+  if (subDim === 0) return "Zero vector {0}";
+  if (subDim === ambientDim) return `Full space ${spaceName}`;
+  if (subDim === 1) return "Line through origin";
+  return "Plane through origin";
+}
+
+function showSubspacesCard() {
+  const box = $("subspacesInfo");
+  if (!box) return;
+  const A = getAnalysisMatrix();
+  const info = analyzeSubspaces(A);
+  const inB = typeof usingBasisB === "function" && usingBasisB();
+  const invP = inB ? inverse(readBasisMatrix()) : null;
+  const fmtBasis = v => fmtSubVec(inB && invP ? apply(invP, v) : v);
+  const bBadge = inB ? ` <span class="sub-dim-pill" style="color:#ddd6fe;border-color:#7c3aed;background:rgba(124,58,237,0.22)">in B</span>` : "";
+  const spaceName = info.dim === 2 ? "ℝ²" : "ℝ³";
+  const statusBadge = info.fullRank
+    ? `<span class="sub-badge full">Full rank</span>`
+    : `<span class="sub-badge def">Rank-deficient</span>`;
+
+  const imBody = info.fullRank
+    ? `<p class="sub-desc">Spans the full space <b>${spaceName}</b> — every vector in ${spaceName} is reachable.</p>`
+    : info.rank === 0
+      ? `<p class="sub-desc">Collapsed to the <b>zero vector {0}</b> (a single point at the origin).</p>`
+      : `<p class="sub-desc"><b>${spaceLabel(info.rank, info.dim)}</b> (${info.rank}D subspace of ${spaceName}).</p>` +
+        `<div class="sub-basis">span{ ${info.colBasis.map(fmtBasis).join(", ")} }${bBadge}</div>`;
+
+  const kerBody = info.fullRank
+    ? `<p class="sub-desc">Just the <b>zero vector {0}</b> — no nonzero vector collapses to the origin.</p>`
+    : info.nullity === info.dim
+      ? `<p class="sub-desc">All of <b>${spaceName}</b> — every vector maps to {0}.</p>`
+      : `<p class="sub-desc"><b>${spaceLabel(info.nullity, info.dim)}</b> (${info.nullity}D subspace of ${spaceName}).</p>` +
+        `<div class="sub-basis">span{ ${info.kerBasis.map(fmtBasis).join(", ")} }${bBadge}</div>`;
+
+  box.innerHTML =
+    `<div class="sub-stat-grid">
+      <div class="sub-stat"><div class="val">${info.rank}</div><div class="lbl">rank</div></div>
+      <div class="sub-stat"><div class="val">${info.nullity}</div><div class="lbl">nullity</div></div>
+      <div class="sub-stat"><div class="val">${info.dim}</div><div class="lbl">dim</div></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+      <span style="font-size:11.5px;color:#93a1c4">${info.rank} + ${info.nullity} = ${info.dim}</span>
+      ${statusBadge}
+    </div>
+    <div class="card" style="padding:9px 11px;margin-bottom:7px">
+      <div class="sub-space-head">
+        <span class="sub-space-title"><span class="sub-dot im"></span>Image (Col M)</span>
+        <span class="sub-dim-pill">${info.rank}D</span>
+      </div>
+      ${imBody}
+    </div>
+    <div class="card" style="padding:9px 11px;margin-bottom:0">
+      <div class="sub-space-head">
+        <span class="sub-space-title"><span class="sub-dot ker"></span>Kernel (Null M)</span>
+        <span class="sub-dim-pill">${info.nullity}D</span>
+      </div>
+      ${kerBody}
+    </div>`;
+}
+
+// screen-space pill label helper for subspace overlays
+function drawCanvasBadge(x, y, text, fill, stroke, textColor) {
+  ctx.save();
+  ctx.font = "600 12px Inter, system-ui, sans-serif";
+  const padX = 7;
+  const w = ctx.measureText(text).width + padX * 2;
+  const h = 21;
+  const bx = Math.min(594 - w, Math.max(6, x - w / 2));
+  const by = Math.min(594 - h, Math.max(6, y - h / 2));
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(bx, by, w, h, 6);
+  else ctx.rect(bx, by, w, h);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = textColor;
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, bx + padX, by + h / 2 + 0.5);
+  ctx.restore();
+}
+
+function drawSubspaceLine(dir, color, width, dash, label, labelFill, labelStroke, labelText) {
+  const len = Math.hypot(...dir);
+  if (len < 1e-8) return;
+  const u = dir.map(x => x / len);
+  const extent = n === 2
+    ? Math.max(12, (Math.max(600, 600) + Math.abs(pan[0]) + Math.abs(pan[1])) / unit * 1.5)
+    : spacing(60).major * 3.2;
+  const p1 = u.map(x => -x * extent);
+  const p2 = u.map(x => x * extent);
+  ctx.save();
+  ctx.beginPath();
+  ctx.setLineDash(dash);
+  ctx.moveTo(...toScreen(p1));
+  ctx.lineTo(...toScreen(p2));
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  const labelDist = n === 2 ? Math.min(extent * 0.45, Math.max(2.0, 130 / unit)) : spacing(60).major * 2.15;
+  const [lx, ly] = toScreen(u.map(x => x * labelDist));
+  drawCanvasBadge(lx, ly, label, labelFill, labelStroke, labelText);
+}
+
+function drawSubspacePlane3D(e1, e2, fillStyle, strokeStyle, gridStyle, dash, label, badgeFill, badgeStroke, badgeText) {
+  const r = spacing(60).major * 2.6;
+  const on = (a, b) => [0, 1, 2].map(i => a * e1[i] + b * e2[i]);
+  ctx.save();
+  ctx.beginPath();
+  [[-r, -r], [r, -r], [r, r], [-r, r]].forEach(([a, b], idx) => {
+    const pt = toScreen(on(a, b));
+    if (idx === 0) ctx.moveTo(...pt);
+    else ctx.lineTo(...pt);
+  });
+  ctx.closePath();
+  ctx.fillStyle = fillStyle;
+  ctx.fill();
+
+  ctx.strokeStyle = gridStyle;
+  ctx.lineWidth = 1;
+  ctx.setLineDash([]);
+  for (let k = -4; k <= 4; k++) {
+    const t = k * r / 4;
+    ctx.beginPath();
+    ctx.moveTo(...toScreen(on(t, -r)));
+    ctx.lineTo(...toScreen(on(t, r)));
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(...toScreen(on(-r, t)));
+    ctx.lineTo(...toScreen(on(r, t)));
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = strokeStyle;
+  ctx.lineWidth = 2;
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  [[-r, -r], [r, -r], [r, r], [-r, r]].forEach(([a, b], idx) => {
+    const pt = toScreen(on(a, b));
+    if (idx === 0) ctx.moveTo(...pt);
+    else ctx.lineTo(...pt);
+  });
+  ctx.closePath();
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  const [lx, ly] = toScreen(on(r * 0.72, -r * 0.62));
+  drawCanvasBadge(lx, ly, label, badgeFill, badgeStroke, badgeText);
+}
+
+function drawSubspacesOverlay() {
+  if (chapter !== 3 || !subUnlocked || !$("transformOn").checked) return;
+  const showK = $("showKernel") && $("showKernel").checked;
+  const showI = $("showImage") && $("showImage").checked;
+  if (!showK && !showI) return;
+  const A = getAnalysisMatrix();
+  const info = analyzeSubspaces(A);
+  if (info.fullRank) return;
+
+  // Draw Image (Column Space) first — solid teal
+  if (showI) {
+    if (info.rank === 0) {
+      const [ox, oy] = toScreen(Array(n).fill(0));
+      ctx.save();
+      ctx.fillStyle = "#0d9488";
+      ctx.beginPath();
+      ctx.arc(ox, oy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      drawCanvasBadge(ox + 48, oy + 20, "Im(M) = {0}", "rgba(240,253,250,0.94)", "#0d9488", "#0f766e");
+    } else if (info.rank === 1) {
+      drawSubspaceLine(
+        info.colOrtho[0],
+        "rgba(13,148,136,0.9)",
+        3.5,
+        [],
+        "Im(M) · line",
+        "rgba(240,253,250,0.94)",
+        "#0d9488",
+        "#0f766e"
+      );
+    } else if (info.rank === 2 && n === 3) {
+      drawSubspacePlane3D(
+        info.colOrtho[0],
+        info.colOrtho[1],
+        "rgba(20,184,166,0.16)",
+        "rgba(13,148,136,0.85)",
+        "rgba(13,148,136,0.28)",
+        [],
+        "Im(M) · plane",
+        "rgba(240,253,250,0.94)",
+        "#0d9488",
+        "#0f766e"
+      );
+    }
+  }
+
+  // Draw Kernel (Null Space) second — dashed amber
+  if (showK) {
+    if (info.nullity === info.dim) {
+      if (n === 2) {
+        ctx.save();
+        ctx.fillStyle = "rgba(245,158,11,0.09)";
+        ctx.fillRect(0, 0, 600, 600);
+        ctx.restore();
+      }
+      drawCanvasBadge(
+        96,
+        24,
+        n === 2 ? "ker(M) = ℝ²" : "ker(M) = ℝ³",
+        "rgba(255,251,235,0.95)",
+        "#d97706",
+        "#b45309"
+      );
+    } else if (info.nullity === 1) {
+      drawSubspaceLine(
+        info.kerOrtho[0],
+        "rgba(217,119,6,0.95)",
+        3.2,
+        [8, 6],
+        "ker(M) · line",
+        "rgba(255,251,235,0.95)",
+        "#d97706",
+        "#b45309"
+      );
+    } else if (info.nullity === 2 && n === 3) {
+      drawSubspacePlane3D(
+        info.kerOrtho[0],
+        info.kerOrtho[1],
+        "rgba(245,158,11,0.16)",
+        "rgba(217,119,6,0.9)",
+        "rgba(217,119,6,0.28)",
+        [7, 5],
+        "ker(M) · plane",
+        "rgba(255,251,235,0.95)",
+        "#d97706",
+        "#b45309"
+      );
+    }
+  }
+}
+
+function showInverseCard() {
+  const A = readMatrix();
+  const inv = inverse(A);
+  if (!inv) {
+    $("invCompare").innerHTML =
+      `<div class="mat-pair">${matHTML(A, "M")}</div>` +
+      `<p class="inv-note inv-warn">Not invertible (det = 0). Different points collapsed onto the same spot, so there is no matrix M⁻¹ that undoes M.</p>`;
+    return;
+  }
+  $("invCompare").innerHTML =
+    `<div class="mat-pair">${matHTML(A, "M")}<span style="color:#93a1c4">↔</span>${matHTML(inv, "M⁻¹")}</div>` +
+    `<p class="inv-note"><span class="inv-ok">Invertible</span> — M⁻¹ M = I</p>`;
+}
+
+// ---- layout manager (collapsible sections + sidebar reorder + floating windows) ----
+const LAYOUT_KEY = "lav_layout_v4";
+const DEFAULT_LAYOUT = {
+  left: ["det", "composition", "combo", "dep", "sublab", "cob", "subspaces", "inverse", "eigen"],
+  right: ["matrix", "newvec", "view"],
+  dot: ["dotvec", "dotproj", "dot3d", "dotval"],
+  open: {
+    matrix: true,
+    det: true,
+    composition: true,
+    subspaces: false,
+    inverse: false,
+    cob: false,
+    eigen: false,
+    newvec: false,
+    combo: true,
+    dep: false,
+    sublab: false,
+    view: false,
+    dotvec: true,
+    dotproj: false,
+    dot3d: false,
+    dotval: false
+  },
+  floating: {}
+};
+
+const cloneLayout = obj => JSON.parse(JSON.stringify(obj));
+let layout = cloneLayout(DEFAULT_LAYOUT);
+let topZ = 50;
+let activePanel = "main";
+
+const allSecIds = () => [...DEFAULT_LAYOUT.left, ...DEFAULT_LAYOUT.right, ...DEFAULT_LAYOUT.dot];
+const isDotSec = id => DEFAULT_LAYOUT.dot.includes(id);
+
+function loadLayout() {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    const allIds = allSecIds();
+    const floating = {};
+    if (saved.floating && typeof saved.floating === "object") {
+      for (const id of allIds) {
+        const f = saved.floating[id];
+        if (f && Number.isFinite(f.x) && Number.isFinite(f.y)) {
+          floating[id] = { x: f.x, y: f.y, w: Number.isFinite(f.w) ? f.w : 288, z: Number.isFinite(f.z) ? f.z : ++topZ };
+          if (floating[id].z > topZ) topZ = floating[id].z;
+        }
+      }
+    }
+    const seen = new Set(Object.keys(floating));
+    const cleanList = (list, allowDot) => (Array.isArray(list) ? list : []).filter(id => {
+      if (!allIds.includes(id) || seen.has(id) || isDotSec(id) !== allowDot) return false;
+      seen.add(id);
+      return true;
+    });
+    const left = cleanList(saved.left, false);
+    const right = cleanList(saved.right, false);
+    const dot = cleanList(saved.dot, true);
+    for (const id of allIds) {
+      if (!seen.has(id)) {
+        if (DEFAULT_LAYOUT.left.includes(id)) left.push(id);
+        else if (DEFAULT_LAYOUT.right.includes(id)) right.push(id);
+        else dot.push(id);
+      }
+    }
+    const open = { ...DEFAULT_LAYOUT.open };
+    if (saved.open && typeof saved.open === "object") {
+      for (const id of allIds) {
+        if (typeof saved.open[id] === "boolean") open[id] = saved.open[id];
+      }
+    }
+    layout = { left, right, dot, open, floating };
+  } catch {}
+}
+
+function saveLayout() {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(layout)); } catch {}
+  updateResetBtnState();
+}
+
+function isLayoutDefault() {
+  if (Object.keys(layout.floating).length > 0) return false;
+  if (layout.left.join(",") !== DEFAULT_LAYOUT.left.join(",")) return false;
+  if (layout.right.join(",") !== DEFAULT_LAYOUT.right.join(",")) return false;
+  if (layout.dot.join(",") !== DEFAULT_LAYOUT.dot.join(",")) return false;
+  for (const id of Object.keys(DEFAULT_LAYOUT.open)) {
+    if (!!layout.open[id] !== !!DEFAULT_LAYOUT.open[id]) return false;
+  }
+  return true;
+}
+
+function updateResetBtnState() {
+  const btn = $("resetLayoutBtn");
+  if (!btn) return;
+  btn.classList.toggle("modified", !isLayoutDefault());
+}
+
+const secEl = id => $(`sec-${id}`);
+const secTitle = id => secEl(id).querySelector(".sec-title").textContent;
+
+function clampFloatPos(x, y, w = 288, h = 60) {
+  const maxX = Math.max(10, window.innerWidth - Math.min(w, window.innerWidth - 20) - 10);
+  const maxY = Math.max(10, window.innerHeight - Math.min(h, 120) - 10);
+  return [
+    Math.round(Math.max(10, Math.min(maxX, x))),
+    Math.round(Math.max(10, Math.min(maxY, y)))
+  ];
+}
+
+function clampAllFloating() {
+  for (const id of Object.keys(layout.floating)) {
+    const el = secEl(id);
+    if (!el || !el.classList.contains("floating") || el.hidden) continue;
+    const f = layout.floating[id];
+    const [x, y] = clampFloatPos(f.x, f.y, el.offsetWidth || f.w || 288, el.offsetHeight || 60);
+    f.x = x;
+    f.y = y;
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+  }
+}
+
+const CHAPTER = { det: 1, composition: 1, combo: 2, dep: 2, sublab: 2, cob: 2, subspaces: 3, inverse: 3, eigen: 3 };
+let chapter = 1;
+
+function syncFloatingVisibility() {
+  const isDot = activePanel === "dot";
+  const d3Btn = $("d3");
+  const is3D = d3Btn ? d3Btn.classList.contains("on") : false;
+  for (const id of allSecIds()) {
+    const el = secEl(id);
+    if (!el) continue;
+    if (el.classList.contains("floating")) {
+      let hide = isDot ? !isDotSec(id) : isDotSec(id);
+      if (id === "dot3d" && !is3D) hide = true;
+      el.hidden = hide || (!!CHAPTER[id] && CHAPTER[id] !== chapter);
+    } else {
+      el.hidden = (id === "dot3d" && !is3D) || (!!CHAPTER[id] && CHAPTER[id] !== chapter);
+    }
+  }
+}
+
+function applySectionOpenUI(id) {
+  const el = secEl(id);
+  const open = !!layout.open[id];
+  if (id === "eigen") {
+    el.setAttribute("data-open", String(eigOpen));
+    $("eigHead").setAttribute("aria-expanded", String(eigOpen));
+    $("eigArrow").textContent = !eigUnlocked ? "🔒" : eigOpen ? "▾" : "▸";
+    $("eigBody").hidden = !(eigUnlocked && eigOpen);
+    if (eigUnlocked) $("eigGate").hidden = true;
+    return;
+  }
+  if (id === "cob") {
+    el.setAttribute("data-open", String(cobOpen));
+    $("cobHead").setAttribute("aria-expanded", String(cobOpen));
+    $("cobArrow").textContent = !cobUnlocked ? "🔒" : cobOpen ? "▾" : "▸";
+    $("cobBody").hidden = !(cobUnlocked && cobOpen);
+    if (cobUnlocked) $("cobGate").hidden = true;
+    return;
+  }
+  if (id === "sublab") {
+    el.setAttribute("data-open", String(sublabOpen));
+    $("slHead").setAttribute("aria-expanded", String(sublabOpen));
+    $("slArrow").textContent = !sublabUnlocked ? "🔒" : sublabOpen ? "▾" : "▸";
+    $("slBody").hidden = !(sublabUnlocked && sublabOpen);
+    if (sublabUnlocked) $("slGate").hidden = true;
+    return;
+  }
+  if (id === "subspaces") {
+    el.setAttribute("data-open", String(subOpen));
+    $("subHead").setAttribute("aria-expanded", String(subOpen));
+    $("subArrow").textContent = !subUnlocked ? "🔒" : subOpen ? "▾" : "▸";
+    $("subBody").hidden = !(subUnlocked && subOpen);
+    if (subUnlocked) $("subGate").hidden = true;
+    return;
+  }
+  if (id === "inverse") {
+    el.setAttribute("data-open", String(invOpen));
+    $("invHead").setAttribute("aria-expanded", String(invOpen));
+    $("invArrow").textContent = !invUnlocked ? "🔒" : invOpen ? "▾" : "▸";
+    $("invBody").hidden = !(invUnlocked && invOpen);
+    if (invUnlocked) $("invGate").hidden = true;
+    return;
+  }
+  el.setAttribute("data-open", String(open));
+  const head = el.querySelector(".sec-head");
+  const arrow = el.querySelector(".sec-arrow");
+  if (head) head.setAttribute("aria-expanded", String(open));
+  if (arrow) arrow.textContent = open ? "▾" : "▸";
+}
+
+function applyLayout() {
+  const dockMap = { left: $("dockLeft"), right: $("dockRight"), dot: $("dockDot") };
+  const floatLayer = $("floatLayer");
+  for (const side of ["left", "right", "dot"]) {
+    const dock = dockMap[side];
+    for (const id of layout[side]) {
+      const el = secEl(id);
+      el.classList.remove("floating", "is-moving");
+      el.style.left = el.style.top = el.style.width = el.style.zIndex = "";
+      const btn = el.querySelector(".sec-dock-btn");
+      btn.textContent = "↗";
+      btn.title = "Pop out as floating window";
+      dock.appendChild(el);
+      applySectionOpenUI(id);
+    }
+  }
+  for (const [id, f] of Object.entries(layout.floating)) {
+    const el = secEl(id);
+    el.classList.add("floating");
+    const [x, y] = clampFloatPos(f.x, f.y, f.w || 288, 60);
+    f.x = x; f.y = y;
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+    if (f.w && f.w >= 230) el.style.width = f.w + "px";
+    el.style.zIndex = f.z || ++topZ;
+    const btn = el.querySelector(".sec-dock-btn");
+    btn.textContent = "↙";
+    btn.title = "Dock back into sidebar";
+    floatLayer.appendChild(el);
+    applySectionOpenUI(id);
+  }
+  syncFloatingVisibility();
+  updateResetBtnState();
+}
+
+function toggleSection(id) {
+  layout.open[id] = !layout.open[id];
+  applySectionOpenUI(id);
+  if (layout.floating[id]) clampAllFloating();
+  saveLayout();
+}
+
+function bringToFront(id) {
+  if (!layout.floating[id]) return;
+  layout.floating[id].z = ++topZ;
+  secEl(id).style.zIndex = topZ;
+}
+
+function removeFromDocks(id) {
+  layout.left = layout.left.filter(x => x !== id);
+  layout.right = layout.right.filter(x => x !== id);
+  layout.dot = layout.dot.filter(x => x !== id);
+}
+
+function dockSection(id, side, index = null) {
+  delete layout.floating[id];
+  removeFromDocks(id);
+  const arr = layout[side];
+  if (index === null || index < 0 || index > arr.length) arr.push(id);
+  else arr.splice(index, 0, id);
+  applyLayout();
+  saveLayout();
+}
+
+function floatSection(id, x, y) {
+  removeFromDocks(id);
+  const w = 288;
+  const [cx, cy] = clampFloatPos(x, y, w, 120);
+  layout.floating[id] = { x: cx, y: cy, w, z: ++topZ };
+  applyLayout();
+  saveLayout();
+}
+
+function toggleFloat(id) {
+  if (layout.floating[id]) {
+    const home = secEl(id).dataset.home || "left";
+    dockSection(id, home);
+  } else {
+    const el = secEl(id);
+    const rect = el.getBoundingClientRect();
+    const targetMain = isDotSec(id) ? $("dmain") : $("gmain");
+    const mRect = targetMain.getBoundingClientRect();
+    const count = Object.keys(layout.floating).filter(k => isDotSec(k) === isDotSec(id)).length;
+    const x = mRect.width > 300 ? mRect.left + 26 + (count * 24) % 120 : rect.left + 16;
+    const y = Math.max(24, Math.min(window.innerHeight - 160, 24 + (count * 28) % 140));
+    floatSection(id, x, y);
+  }
+}
+
+function resetLayout() {
+  layout = cloneLayout(DEFAULT_LAYOUT);
+  if (!subUnlocked) {
+    subOpen = false;
+    $("subGate").hidden = true;
+    resetSubLockStage();
+  } else {
+    subOpen = false;
+  }
+  if (!invUnlocked) {
+    invOpen = false;
+    $("invGate").hidden = true;
+    resetLockStage();
+  } else {
+    invOpen = false;
+  }
+  if (!cobUnlocked) {
+    cobOpen = false;
+    $("cobGate").hidden = true;
+    resetCobLockStage();
+  } else {
+    cobOpen = false;
+  }
+  if (!sublabUnlocked) {
+    sublabOpen = false;
+    $("slGate").hidden = true;
+    resetSublabLockStage();
+  } else {
+    sublabOpen = false;
+  }
+  if (!eigUnlocked) {
+    eigOpen = false;
+    $("eigGate").hidden = true;
+    resetEigLockStage();
+  } else {
+    eigOpen = false;
+  }
+  try { localStorage.removeItem(LAYOUT_KEY); } catch {}
+  applyLayout();
+  const btn = $("resetLayoutBtn");
+  btn.textContent = "✓ Reset";
+  btn.classList.add("flash");
+  setTimeout(() => {
+    btn.textContent = "↺ Reset layout";
+    btn.classList.remove("flash");
+  }, 1100);
+  if (activePanel === "dot") Dot.draw();
+  else draw();
+}
+
+// ---- pointer-driven drag to reorder, float & re-dock ----
+(() => {
+  const dropLine = document.createElement("div");
+  dropLine.id = "dropIndicator";
+
+  let preview = null, badge = null;
+  let state = null;
+
+  function clearDropHints() {
+    $("dockLeft").classList.remove("drop-active");
+    $("dockRight").classList.remove("drop-active");
+    $("dockDot").classList.remove("drop-active");
+    if (dropLine.parentElement) dropLine.remove();
+  }
+
+  function showPreview(id, x, y) {
+    if (!preview) {
+      preview = document.createElement("div");
+      preview.id = "dragPreview";
+      preview.innerHTML = `<span class="pv-title"></span><span id="dragBadge"></span>`;
+      document.body.appendChild(preview);
+      badge = preview.querySelector("#dragBadge");
+    }
+    preview.querySelector(".pv-title").textContent = secTitle(id);
+    preview.style.left = Math.round(x - 24) + "px";
+    preview.style.top = Math.round(y - 20) + "px";
+  }
+
+  function hidePreview() {
+    if (preview) { preview.remove(); preview = null; badge = null; }
+  }
+
+  function hitDock(clientX, clientY, draggingId) {
+    const sides = isDotSec(draggingId) ? ["dot"] : ["left", "right"];
+    const dockEl = { left: $("dockLeft"), right: $("dockRight"), dot: $("dockDot") };
+    for (const side of sides) {
+      const dock = dockEl[side];
+      const rail = dock.closest("aside");
+      if (!rail) continue;
+      const r = rail.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      if (clientX >= r.left - 8 && clientX <= r.right + 8 && clientY >= r.top && clientY <= r.bottom) {
+        const items = [...dock.querySelectorAll(".panel-sec")].filter(el => el.dataset.sec !== draggingId && !el.hidden);
+        let idx = items.length;
+        for (let i = 0; i < items.length; i++) {
+          const ir = items[i].getBoundingClientRect();
+          if (clientY < ir.top + ir.height / 2) { idx = i; break; }
+        }
+        const ref = items[idx] || null;
+        const order = layout[side].filter(x => x !== draggingId);
+        return { side, dock, ref, index: ref ? order.indexOf(ref.dataset.sec) : order.length };
+      }
+    }
+    return null;
+  }
+
+  function updateDropTarget(clientX, clientY) {
+    clearDropHints();
+    const hit = hitDock(clientX, clientY, state.id);
+    state.target = hit;
+    if (hit) {
+      hit.dock.classList.add("drop-active");
+      hit.dock.insertBefore(dropLine, hit.ref);
+      if (badge) {
+        const label = hit.side === "left" ? "Concepts" : "Tools";
+        badge.textContent = state.wasFloating ? `Dock in ${label}` : `Move to ${label}`;
+        badge.classList.remove("float-mode");
+      }
+    } else if (badge) {
+      badge.textContent = "Release to float";
+      badge.classList.add("float-mode");
+    }
+  }
+
+  document.querySelectorAll(".panel-sec").forEach(el => {
+    const id = el.dataset.sec;
+    const grip = el.querySelector(".drag-grip");
+    const bar = el.querySelector(".sec-bar");
+
+    el.addEventListener("pointerdown", () => {
+      if (el.classList.contains("floating")) bringToFront(id);
+    });
+
+    function startPointerDrag(e, fromBar = false) {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      if (fromBar && !el.classList.contains("floating")) return;
+      if (fromBar && e.target.closest(".sec-dock-btn")) return;
+      const rect = el.getBoundingClientRect();
+      state = {
+        id, el,
+        wasFloating: el.classList.contains("floating"),
+        fromBar,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        offsetX: e.clientX - rect.left,
+        offsetY: e.clientY - rect.top,
+        moved: false,
+        target: null
+      };
+      if (!fromBar) e.preventDefault();
+      window.addEventListener("pointermove", onMove);
+      window.addEventListener("pointerup", onUp);
+      window.addEventListener("pointercancel", onUp);
+    }
+
+    grip.addEventListener("pointerdown", e => startPointerDrag(e, false));
+    bar.addEventListener("pointerdown", e => {
+      if (e.target.closest(".drag-grip")) return;
+      startPointerDrag(e, true);
+    });
+
+    bar.addEventListener("click", e => {
+      if (el.dataset.justDragged === "1") {
+        e.preventDefault();
+        e.stopPropagation();
+        delete el.dataset.justDragged;
+      }
+    }, true);
+  });
+
+  function onMove(e) {
+    if (!state || e.pointerId !== state.pointerId) return;
+    const dist = Math.hypot(e.clientX - state.startX, e.clientY - state.startY);
+    if (!state.moved && dist < 5) return;
+    if (!state.moved) {
+      state.moved = true;
+      if (state.wasFloating) {
+        bringToFront(state.id);
+        state.el.classList.add("is-moving");
+      } else {
+        state.el.classList.add("is-dragging-src");
+      }
+    }
+    e.preventDefault();
+    if (state.wasFloating) {
+      const [cx, cy] = clampFloatPos(
+        e.clientX - state.offsetX,
+        e.clientY - state.offsetY,
+        state.el.offsetWidth || 288,
+        state.el.offsetHeight || 60
+      );
+      state.el.style.left = cx + "px";
+      state.el.style.top = cy + "px";
+      layout.floating[state.id].x = cx;
+      layout.floating[state.id].y = cy;
+      updateDropTarget(e.clientX, e.clientY);
+    } else {
+      showPreview(state.id, e.clientX, e.clientY);
+      updateDropTarget(e.clientX, e.clientY);
+    }
+  }
+
+  function onUp(e) {
+    if (!state || e.pointerId !== state.pointerId) return;
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    window.removeEventListener("pointercancel", onUp);
+    const s = state;
+    state = null;
+    clearDropHints();
+    hidePreview();
+    s.el.classList.remove("is-dragging-src", "is-moving");
+
+    if (!s.moved) return;
+    if (s.fromBar) {
+      s.el.dataset.justDragged = "1";
+      setTimeout(() => delete s.el.dataset.justDragged, 0);
+    }
+
+    if (s.target) {
+      dockSection(s.id, s.target.side, s.target.index);
+    } else if (s.wasFloating) {
+      saveLayout();
+    } else {
+      floatSection(s.id, e.clientX - 48, e.clientY - 22);
+    }
+  }
+})();
+
+window.addEventListener("resize", () => {
+  clampAllFloating();
+  draw();
+});
+
+// ---- chapter verification gate (Invertibility) ----
+let invUnlocked = false, invOpen = false, keyBusy = false;
+try { invUnlocked = localStorage.getItem("unlocked_inv") === "1"; } catch {}
+
+function updateInvUI() {
+  applySectionOpenUI("inverse");
+}
+
+function resetLockStage() {
+  keyBusy = false;
+  const stage = $("lockStage"), key = $("dragKey");
+  stage.classList.remove("dragging", "returning", "unlocking", "opened", "shake");
+  stage.style.setProperty("--near", "0");
+  key.style.transform = "";
+  $("lockHint").textContent = "Drag key into lock (or click)";
+  $("lockHint").style.color = "#93a1c4";
+  stage.querySelectorAll(".spark").forEach(el => el.remove());
+}
+
+function burstSparks() {
+  const wrap = $("padlockWrap");
+  const sparkColors = ["#fbbf24", "#6ee7a0", "#6d8cff", "#fff"];
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.25;
+    const dist = 28 + Math.random() * 20;
+    const s = document.createElement("span");
+    s.className = "spark";
+    s.style.background = sparkColors[i % sparkColors.length];
+    s.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    s.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+    wrap.appendChild(s);
+    setTimeout(() => s.remove(), 650);
+  }
+}
+
+function lockMaxX() {
+  const key = $("dragKey"), lock = $("padlockWrap");
+  return Math.max(40, (lock.offsetLeft + lock.offsetWidth / 2) - (key.offsetLeft + key.offsetWidth * 0.72));
+}
+
+function playUnlockSequence() {
+  if (keyBusy || invUnlocked) return;
+  keyBusy = true;
+  const stage = $("lockStage"), key = $("dragKey");
+  const targetX = lockMaxX();
+  stage.classList.remove("dragging", "returning");
+  stage.classList.add("unlocking");
+  stage.style.setProperty("--near", "1");
+  key.style.transform = `translateX(${targetX}px) rotate(0deg)`;
+  $("lockHint").textContent = "Turning key...";
+
+  // 1) twist the key
+  setTimeout(() => {
+    key.style.transform = `translateX(${targetX}px) rotate(-90deg)`;
+  }, 240);
+
+  // 2) pop the shackle + shake + sparks
+  setTimeout(() => {
+    stage.classList.add("opened", "shake");
+    $("lockHint").textContent = "Unlocked!";
+    $("lockHint").style.color = "#6ee7a0";
+    burstSparks();
+  }, 520);
+
+  // 3) reveal the Invertibility panel
+  setTimeout(() => {
+    unlockInv();
+    resetLockStage();
+  }, 1050);
+}
+
+// drag or click the key
+(() => {
+  let startX = 0, curX = 0, maxX = 0, moved = false;
+  const key = $("dragKey"), stage = $("lockStage");
+
+  key.addEventListener("pointerdown", e => {
+    if (keyBusy || invUnlocked) return;
+    key.setPointerCapture(e.pointerId);
+    startX = e.clientX;
+    curX = 0;
+    moved = false;
+    maxX = lockMaxX();
+    stage.classList.remove("returning");
+    stage.classList.add("dragging");
+  });
+
+  key.addEventListener("pointermove", e => {
+    if (!key.hasPointerCapture(e.pointerId) || keyBusy) return;
+    const raw = e.clientX - startX;
+    if (Math.abs(raw) > 5) moved = true;
+    curX = Math.max(0, Math.min(maxX, raw));
+    key.style.transform = `translateX(${curX}px) rotate(${(curX / maxX) * 6}deg)`;
+    stage.style.setProperty("--near", (curX / maxX).toFixed(2));
+  });
+
+  const endDrag = e => {
+    if (keyBusy || !stage.classList.contains("dragging")) return;
+    stage.classList.remove("dragging");
+    if (!moved || curX >= maxX * 0.68) {
+      playUnlockSequence();
+    } else {
+      stage.classList.add("returning");
+      key.style.transform = "";
+      stage.style.setProperty("--near", "0");
+    }
+  };
+  key.addEventListener("pointerup", endDrag);
+  key.addEventListener("pointercancel", endDrag);
+})();
+
+function toggleInvSection() {
+  if (!invUnlocked) {
+    const show = $("invGate").hidden;
+    $("invGate").hidden = !show;
+    invOpen = show;
+    secEl("inverse").setAttribute("data-open", String(show));
+    $("invHead").setAttribute("aria-expanded", String(show));
+    if (show) resetLockStage();
+    return;
+  }
+  invOpen = !invOpen;
+  layout.open.inverse = invOpen;
+  updateInvUI();
+  saveLayout();
+}
+
+function unlockInv() {
+  invUnlocked = true;
+  invOpen = true;
+  layout.open.inverse = true;
+  try { localStorage.setItem("unlocked_inv", "1"); } catch {}
+  updateInvUI();
+  saveLayout();
+  showInverseCard();
+}
+
+function closeInvGate() {
+  const stage = $("lockStage");
+  stage.classList.remove("shake");
+  void stage.offsetWidth;
+  stage.classList.add("shake");
+  setTimeout(() => {
+    $("invGate").hidden = true;
+    invOpen = false;
+    secEl("inverse").setAttribute("data-open", "false");
+    $("invHead").setAttribute("aria-expanded", "false");
+    resetLockStage();
+  }, 260);
+}
+
+function lockInv() {
+  invUnlocked = false;
+  invOpen = false;
+  layout.open.inverse = false;
+  $("invStatus").textContent = "";
+  $("invGate").hidden = true;
+  try { localStorage.removeItem("unlocked_inv"); } catch {}
+  updateInvUI();
+  saveLayout();
+  resetLockStage();
+}
+
+// ---- chapter verification gate (Rank, Kernel & Image) ----
+let subUnlocked = false, subOpen = false, subKeyBusy = false;
+try { subUnlocked = localStorage.getItem("unlocked_sub") === "1"; } catch {}
+
+function updateSubUI() {
+  applySectionOpenUI("subspaces");
+}
+
+function resetSubLockStage() {
+  subKeyBusy = false;
+  const stage = $("subLockStage"), key = $("subDragKey");
+  stage.classList.remove("dragging", "returning", "unlocking", "opened", "shake");
+  stage.style.setProperty("--near", "0");
+  key.style.transform = "";
+  $("subLockHint").textContent = "Drag key into lock (or click)";
+  $("subLockHint").style.color = "#93a1c4";
+  stage.querySelectorAll(".spark").forEach(el => el.remove());
+}
+
+function burstSubSparks() {
+  const wrap = $("subPadlockWrap");
+  const sparkColors = ["#fbbf24", "#14b8a6", "#6d8cff", "#fff"];
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.25;
+    const dist = 28 + Math.random() * 20;
+    const s = document.createElement("span");
+    s.className = "spark";
+    s.style.background = sparkColors[i % sparkColors.length];
+    s.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    s.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+    wrap.appendChild(s);
+    setTimeout(() => s.remove(), 650);
+  }
+}
+
+function subLockMaxX() {
+  const key = $("subDragKey"), lock = $("subPadlockWrap");
+  return Math.max(40, (lock.offsetLeft + lock.offsetWidth / 2) - (key.offsetLeft + key.offsetWidth * 0.72));
+}
+
+function playSubUnlockSequence() {
+  if (subKeyBusy || subUnlocked) return;
+  subKeyBusy = true;
+  const stage = $("subLockStage"), key = $("subDragKey");
+  const targetX = subLockMaxX();
+  stage.classList.remove("dragging", "returning");
+  stage.classList.add("unlocking");
+  stage.style.setProperty("--near", "1");
+  key.style.transform = `translateX(${targetX}px) rotate(0deg)`;
+  $("subLockHint").textContent = "Turning key...";
+
+  setTimeout(() => {
+    key.style.transform = `translateX(${targetX}px) rotate(-90deg)`;
+  }, 240);
+
+  setTimeout(() => {
+    stage.classList.add("opened", "shake");
+    $("subLockHint").textContent = "Unlocked!";
+    $("subLockHint").style.color = "#6ee7a0";
+    burstSubSparks();
+  }, 520);
+
+  setTimeout(() => {
+    unlockSub();
+    resetSubLockStage();
+  }, 1050);
+}
+
+(() => {
+  let startX = 0, curX = 0, maxX = 0, moved = false;
+  const key = $("subDragKey"), stage = $("subLockStage");
+
+  key.addEventListener("pointerdown", e => {
+    if (subKeyBusy || subUnlocked) return;
+    key.setPointerCapture(e.pointerId);
+    startX = e.clientX;
+    curX = 0;
+    moved = false;
+    maxX = subLockMaxX();
+    stage.classList.remove("returning");
+    stage.classList.add("dragging");
+  });
+
+  key.addEventListener("pointermove", e => {
+    if (!key.hasPointerCapture(e.pointerId) || subKeyBusy) return;
+    const raw = e.clientX - startX;
+    if (Math.abs(raw) > 5) moved = true;
+    curX = Math.max(0, Math.min(maxX, raw));
+    key.style.transform = `translateX(${curX}px) rotate(${(curX / maxX) * 6}deg)`;
+    stage.style.setProperty("--near", (curX / maxX).toFixed(2));
+  });
+
+  const endDrag = () => {
+    if (subKeyBusy || !stage.classList.contains("dragging")) return;
+    stage.classList.remove("dragging");
+    if (!moved || curX >= maxX * 0.68) {
+      playSubUnlockSequence();
+    } else {
+      stage.classList.add("returning");
+      key.style.transform = "";
+      stage.style.setProperty("--near", "0");
+    }
+  };
+  key.addEventListener("pointerup", endDrag);
+  key.addEventListener("pointercancel", endDrag);
+})();
+
+function toggleSubSection() {
+  if (!subUnlocked) {
+    const show = $("subGate").hidden;
+    $("subGate").hidden = !show;
+    subOpen = show;
+    secEl("subspaces").setAttribute("data-open", String(show));
+    $("subHead").setAttribute("aria-expanded", String(show));
+    if (show) resetSubLockStage();
+    return;
+  }
+  subOpen = !subOpen;
+  layout.open.subspaces = subOpen;
+  updateSubUI();
+  saveLayout();
+}
+
+function unlockSub() {
+  subUnlocked = true;
+  subOpen = true;
+  layout.open.subspaces = true;
+  try { localStorage.setItem("unlocked_sub", "1"); } catch {}
+  updateSubUI();
+  saveLayout();
+  showSubspacesCard();
+  draw();
+}
+
+function closeSubGate() {
+  const stage = $("subLockStage");
+  stage.classList.remove("shake");
+  void stage.offsetWidth;
+  stage.classList.add("shake");
+  setTimeout(() => {
+    $("subGate").hidden = true;
+    subOpen = false;
+    secEl("subspaces").setAttribute("data-open", "false");
+    $("subHead").setAttribute("aria-expanded", "false");
+    resetSubLockStage();
+  }, 260);
+}
+
+function lockSub() {
+  subUnlocked = false;
+  subOpen = false;
+  layout.open.subspaces = false;
+  $("subGate").hidden = true;
+  try { localStorage.removeItem("unlocked_sub"); } catch {}
+  updateSubUI();
+  saveLayout();
+  resetSubLockStage();
+  draw();
+}
+
+// ---- chapter verification gate & logic (Change of Basis) ----
+let cobUnlocked = false, cobOpen = false, cobKeyBusy = false, coordSystem = "std";
+let showingSimilarity = false, similarityStep = 0, cobAnimStatusText = "";
+function clearSimilarity() {
+  showingSimilarity = false;
+  similarityStep = 0;
+  cobAnimStatusText = "";
+}
+try { cobUnlocked = localStorage.getItem("unlocked_cob") === "1"; } catch {}
+
+function usingBasisB() {
+  return chapter === 2 && cobUnlocked && coordSystem === "B" && !!inverse(readBasisMatrix());
+}
+
+function updateCoordSwitchLabels() {
+  const stdBtn = $("coordStdBtn"), bBtn = $("coordBBtn");
+  if (!stdBtn || !bBtn) return;
+  stdBtn.textContent = n === 3 ? "Std (î, ĵ, k̂)" : "Standard (î, ĵ)";
+  bBtn.textContent = n === 3 ? "Basis B (b₁–b₃)" : "Basis B (b₁, b₂)";
+  stdBtn.className = coordSystem === "std" ? "on" : "";
+  bBtn.className = coordSystem === "B" ? "on" : "";
+}
+
+function setCoordSystem(mode) {
+  clearSimilarity();
+  coordSystem = mode === "B" ? "B" : "std";
+  updateCoordSwitchLabels();
+  listVectors();
+}
+
+function defaultBasisFor(dim) {
+  return dim === 2 ? [[2, -1], [1, 1]] : [[1, 1, 0], [0, 1, 0], [0, 0, 1]];
+}
+
+function cobInputs() {
+  return [...$("cobMatrix").querySelectorAll("input")];
+}
+
+function readBasisMatrix() {
+  const els = cobInputs();
+  if (els.length !== n * n) return defaultBasisFor(n);
+  const v = els.map(el => Number(el.value));
+  return identity().map((row, i) => row.map((_, j) => Number.isFinite(v[i * n + j]) ? v[i * n + j] : (i === j ? 1 : 0)));
+}
+
+function fillBasisMatrix(A) {
+  const flat = A.flat();
+  cobInputs().forEach((el, i) => el.value = +flat[i].toFixed(3));
+}
+
+function buildCobMatrixUI() {
+  const box = $("cobMatrix");
+  if (!box) return;
+  box.style.gridTemplateColumns = `repeat(${n}, auto)`;
+  box.innerHTML = '<input type="number" step="any">'.repeat(n * n);
+  cobInputs().forEach(el => el.oninput = () => { if (usingBasisB()) listVectors(); else draw(); });
+  fillBasisMatrix(defaultBasisFor(n));
+  if ($("cobB3Note")) $("cobB3Note").hidden = n === 2;
+  updateCoordSwitchLabels();
+}
+
+function useMatrixAsBasis() {
+  fillBasisMatrix(readMatrix());
+  listVectors();
+}
+
+function resetBasisToDefault() {
+  fillBasisMatrix(defaultBasisFor(n));
+  listVectors();
+}
+
+function resetBasisToI() {
+  fillBasisMatrix(identity());
+  listVectors();
+}
+
+function animateInBasis() {
+  if (composite) return;
+  const P = readBasisMatrix();
+  const invP = inverse(P);
+  if (!invP) return;
+  const A = readMatrix();
+  const MB = multiply(invP, multiply(A, P));
+  if (coordSystem !== "std") {
+    coordSystem = "std";
+    updateCoordSwitchLabels();
+    listVectors();
+  }
+  stop();
+  showingSimilarity = true;
+  const MP = multiply(A, P);
+  const step = (k, text) => {
+    similarityStep = k;
+    cobAnimStatusText = text;
+    const el = $("cobAnimStatus");
+    if (el) el.textContent = text;
+  };
+  step(1, "Step 1/3: P (B coords → Standard)");
+  animate(identity(), P, () => wait = setTimeout(() => {
+    step(2, "Step 2/3: M P (apply M in Standard)");
+    animate(P, MP, () => wait = setTimeout(() => {
+      step(3, "Step 3/3: P⁻¹ M P (back to B coords)");
+      animate(MP, MB, () => step(3, "Done: showing P⁻¹ M P (B coordinates)."));
+    }, 500));
+  }, 500));
+}
+
+function drawChangeOfBasisOverlay() {
+  if (!usingBasisB()) return;
+  const P = readBasisMatrix();
+  const invP = inverse(P);
+  if (!invP) return;
+  const MP = multiply(M, P);
+  const dVal = det(M);
+  const dClean = Math.abs(dVal) < 1e-6 ? 0 : +dVal.toFixed(2);
+  const transformed = !isIdentity(M);
+
+  // Subtle ghost of the original B basis arrows when M is actively transforming B
+  if (transformed) {
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = "rgba(124,58,237,0.34)";
+    ctx.lineWidth = 2;
+    const [ox, oy] = toScreen(Array(n).fill(0));
+    for (let j = 0; j < n; j++) {
+      const bj = P.map(row => row[j]);
+      ctx.beginPath();
+      ctx.moveTo(ox, oy);
+      ctx.lineTo(...toScreen(bj));
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Draw the B grid transformed by M (i.e. via M·P)
+  if (n === 2) {
+    const invMP = inverse(MP);
+    const corners = [[0,0], [600,0], [0,600], [600,600]].map(([sx, sy]) =>
+      [(sx - 300 - pan[0]) / unit, (300 + pan[1] - sy) / unit]);
+    const back = invMP ? corners.map(p => apply(invMP, p)) : [[-6, -6], [6, 6]];
+    const lo = [0,1].map(i => Math.max(-40, Math.min(...back.map(p => p[i])) - 1));
+    const hi = [0,1].map(i => Math.min(40, Math.max(...back.map(p => p[i])) + 1));
+    ctx.save();
+    if ($("showGrid").checked) {
+      gridLines(lo, hi, 1, 1, p => apply(MP, p), "rgba(124,58,237,0.30)", "rgba(124,58,237,0.48)");
+    }
+    // Shade the transformed B-unit parallelogram if det shading is on
+    if ($("showDetArea") && $("showDetArea").checked && dClean !== 0) {
+      const quad = [[0,0], [1,0], [1,1], [0,1]];
+      ctx.beginPath();
+      quad.forEach((p, idx) => {
+        const pt = toScreen(apply(MP, p));
+        if (idx === 0) ctx.moveTo(...pt);
+        else ctx.lineTo(...pt);
+      });
+      ctx.closePath();
+      ctx.fillStyle = dClean > 0 ? "rgba(124,58,237,0.16)" : "rgba(239,68,68,0.18)";
+      ctx.fill();
+      ctx.strokeStyle = dClean > 0 ? "rgba(124,58,237,0.85)" : "#dc2626";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else {
+    const rng = [-2, -1, 0, 1, 2];
+    ctx.save();
+    if ($("showGrid").checked) {
+      ctx.strokeStyle = "rgba(124,58,237,0.30)";
+      ctx.lineWidth = 1;
+      for (const a of rng) for (const b of rng) {
+        for (const [p, q] of [[[-2,a,b],[2,a,b]], [[a,-2,b],[a,2,b]], [[a,b,-2],[a,b,2]]]) {
+          ctx.beginPath();
+          ctx.moveTo(...toScreen(apply(MP, p)));
+          ctx.lineTo(...toScreen(apply(MP, q)));
+          ctx.stroke();
+        }
+      }
+    }
+    if ($("showDetArea") && $("showDetArea").checked && dClean !== 0) {
+      const faces = [
+        [[0,0,0],[1,0,0],[1,1,0],[0,1,0]],
+        [[0,0,1],[1,0,1],[1,1,1],[0,1,1]],
+        [[0,0,0],[1,0,0],[1,0,1],[0,0,1]],
+        [[0,1,0],[1,1,0],[1,1,1],[0,1,1]],
+        [[0,0,0],[0,1,0],[0,1,1],[0,0,1]],
+        [[1,0,0],[1,1,0],[1,1,1],[1,0,1]]
+      ];
+      ctx.fillStyle = dClean > 0 ? "rgba(124,58,237,0.11)" : "rgba(239,68,68,0.13)";
+      for (const face of faces) {
+        ctx.beginPath();
+        face.forEach((p, idx) => {
+          const pt = toScreen(apply(MP, p));
+          if (idx === 0) ctx.moveTo(...pt);
+          else ctx.lineTo(...pt);
+        });
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // Draw the transformed custom basis vectors M·b₁, M·b₂ (and M·b₃ in 3D)
+  const names = transformed ? ["M b₁", "M b₂", "M b₃"] : ["b₁", "b₂", "b₃"];
+  const cols = ["#7c3aed", "#9333ea", "#6d28d9"];
+  const [ox, oy] = toScreen(Array(n).fill(0));
+  for (let j = 0; j < n; j++) {
+    const mbj = MP.map(row => row[j]);
+    const [tx, ty] = toScreen(mbj);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    ctx.lineTo(tx, ty);
+    ctx.strokeStyle = cols[j];
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = cols[j];
+    ctx.beginPath();
+    ctx.arc(tx, ty, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    drawCanvasBadge(tx + 18, ty - 14, names[j], "rgba(245,243,255,0.94)", "#7c3aed", "#5b21b6");
+  }
+}
+
+function showCobCard() {
+  const box = $("cobInfo");
+  if (!box || !cobUnlocked) return;
+  const P = readBasisMatrix();
+  const invP = inverse(P);
+  if (!invP) {
+    box.innerHTML =
+      `<div class="card" style="margin-bottom:0">` +
+      `<p class="inv-note inv-warn" style="margin:0">Columns are linearly dependent (det P = 0), so P is not a valid basis.</p>` +
+      `</div>`;
+    return;
+  }
+  const tfOn = $("transformOn").checked;
+  const A = getAnalysisMatrix();
+  const MB = multiply(invP, multiply(A, P));
+  const simNote = composite
+    ? `<p class="inv-note" style="margin-top:6px">Switch to Single mode to animate P⁻¹MP.</p>`
+    : `<p class="inv-note" style="margin-top:6px">Click <b>Transform</b> to deform the B grid &amp; b₁, b₂ directly by M (det(P⁻¹MP) = det(M)).</p>` + `<div class="bar" style="margin-top:6px"><button onclick="animateInBasis()" style="font-size:12px;padding:4px 10px">Animate P⁻¹MP</button></div><p id="cobAnimStatus" class="inv-note" style="margin:5px 0 0;color:#c4b5fd">${cobAnimStatusText}</p>`;
+
+  let coordsHTML = "";
+  if (vecs.length) {
+    const rows = vecs.map(u => {
+      const vb = apply(invP, u.v);
+      const isB = coordSystem === "B";
+      const leftStyle = isB ? "color:#9aa9cf" : "color:#f2f5ff;font-weight:600";
+      const rightStyle = isB ? "color:#ddd6fe;font-weight:600" : "color:#9aa9cf";
+      return `<div class="cob-coord-row"><span style="${leftStyle}"><b style="color:${u.color}">●</b> v${u.name}: ${fmtSubVec(u.v)}</span><span style="${rightStyle}">[v${u.name}]<sub>B</sub> = ${fmtSubVec(vb)}</span></div>`;
+    }).join("");
+    coordsHTML =
+      `<div class="card" style="padding:8px 10px;margin-top:7px;margin-bottom:0">` +
+      `<div style="font-size:11.5px;color:#a7b6da;margin-bottom:3px">Sandbox vector coordinates (P⁻¹v)</div>` +
+      rows + `</div>`;
+  }
+
+  const simCard = tfOn
+    ? `<div class="card" style="padding:9px 10px;margin-bottom:0">` +
+      `<div style="font-size:11.5px;color:#a7b6da;margin-bottom:6px;text-align:center">Same transformation in basis B</div>` +
+      `<div class="mat-pair">${matHTML(A, "M (std)")}<span style="color:#93a1c4">→</span>${matHTML(MB, "P⁻¹ M P")}</div>` +
+      simNote +
+      `</div>`
+    : `<div class="card" style="padding:9px 10px;margin-bottom:0">` +
+      `<p class="inv-note" style="margin:0">Enable <b>Transformation mode</b> to compute or animate P⁻¹MP.</p>` +
+      `</div>`;
+  box.innerHTML = simCard + coordsHTML;
+}
+
+function updateCobUI() {
+  applySectionOpenUI("cob");
+}
+
+function resetCobLockStage() {
+  cobKeyBusy = false;
+  const stage = $("cobLockStage"), key = $("cobDragKey");
+  stage.classList.remove("dragging", "returning", "unlocking", "opened", "shake");
+  stage.style.setProperty("--near", "0");
+  key.style.transform = "";
+  $("cobLockHint").textContent = "Drag key into lock (or click)";
+  $("cobLockHint").style.color = "#93a1c4";
+  stage.querySelectorAll(".spark").forEach(el => el.remove());
+}
+
+function burstCobSparks() {
+  const wrap = $("cobPadlockWrap");
+  const sparkColors = ["#fbbf24", "#a78bfa", "#6d8cff", "#fff"];
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.25;
+    const dist = 28 + Math.random() * 20;
+    const s = document.createElement("span");
+    s.className = "spark";
+    s.style.background = sparkColors[i % sparkColors.length];
+    s.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    s.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+    wrap.appendChild(s);
+    setTimeout(() => s.remove(), 650);
+  }
+}
+
+function cobLockMaxX() {
+  const key = $("cobDragKey"), lock = $("cobPadlockWrap");
+  return Math.max(40, (lock.offsetLeft + lock.offsetWidth / 2) - (key.offsetLeft + key.offsetWidth * 0.72));
+}
+
+function playCobUnlockSequence() {
+  if (cobKeyBusy || cobUnlocked) return;
+  cobKeyBusy = true;
+  const stage = $("cobLockStage"), key = $("cobDragKey");
+  const targetX = cobLockMaxX();
+  stage.classList.remove("dragging", "returning");
+  stage.classList.add("unlocking");
+  stage.style.setProperty("--near", "1");
+  key.style.transform = `translateX(${targetX}px) rotate(0deg)`;
+  $("cobLockHint").textContent = "Turning key...";
+
+  setTimeout(() => {
+    key.style.transform = `translateX(${targetX}px) rotate(-90deg)`;
+  }, 240);
+
+  setTimeout(() => {
+    stage.classList.add("opened", "shake");
+    $("cobLockHint").textContent = "Unlocked!";
+    $("cobLockHint").style.color = "#6ee7a0";
+    burstCobSparks();
+  }, 520);
+
+  setTimeout(() => {
+    unlockCob();
+    resetCobLockStage();
+  }, 1050);
+}
+
+(() => {
+  let startX = 0, curX = 0, maxX = 0, moved = false;
+  const key = $("cobDragKey"), stage = $("cobLockStage");
+
+  key.addEventListener("pointerdown", e => {
+    if (cobKeyBusy || cobUnlocked) return;
+    key.setPointerCapture(e.pointerId);
+    startX = e.clientX;
+    curX = 0;
+    moved = false;
+    maxX = cobLockMaxX();
+    stage.classList.remove("returning");
+    stage.classList.add("dragging");
+  });
+
+  key.addEventListener("pointermove", e => {
+    if (!key.hasPointerCapture(e.pointerId) || cobKeyBusy) return;
+    const raw = e.clientX - startX;
+    if (Math.abs(raw) > 5) moved = true;
+    curX = Math.max(0, Math.min(maxX, raw));
+    key.style.transform = `translateX(${curX}px) rotate(${(curX / maxX) * 6}deg)`;
+    stage.style.setProperty("--near", (curX / maxX).toFixed(2));
+  });
+
+  const endDrag = () => {
+    if (cobKeyBusy || !stage.classList.contains("dragging")) return;
+    stage.classList.remove("dragging");
+    if (!moved || curX >= maxX * 0.68) {
+      playCobUnlockSequence();
+    } else {
+      stage.classList.add("returning");
+      key.style.transform = "";
+      stage.style.setProperty("--near", "0");
+    }
+  };
+  key.addEventListener("pointerup", endDrag);
+  key.addEventListener("pointercancel", endDrag);
+})();
+
+function toggleCobSection() {
+  if (!cobUnlocked) {
+    const show = $("cobGate").hidden;
+    $("cobGate").hidden = !show;
+    cobOpen = show;
+    secEl("cob").setAttribute("data-open", String(show));
+    $("cobHead").setAttribute("aria-expanded", String(show));
+    if (show) resetCobLockStage();
+    return;
+  }
+  cobOpen = !cobOpen;
+  layout.open.cob = cobOpen;
+  updateCobUI();
+  saveLayout();
+}
+
+function unlockCob() {
+  cobUnlocked = true;
+  cobOpen = true;
+  coordSystem = "B";
+  layout.open.cob = true;
+  try { localStorage.setItem("unlocked_cob", "1"); } catch {}
+  updateCobUI();
+  updateCoordSwitchLabels();
+  saveLayout();
+  showCobCard();
+  listVectors();
+}
+
+function closeCobGate() {
+  const stage = $("cobLockStage");
+  stage.classList.remove("shake");
+  void stage.offsetWidth;
+  stage.classList.add("shake");
+  setTimeout(() => {
+    $("cobGate").hidden = true;
+    cobOpen = false;
+    secEl("cob").setAttribute("data-open", "false");
+    $("cobHead").setAttribute("aria-expanded", "false");
+    resetCobLockStage();
+  }, 260);
+}
+
+function lockCob() {
+  cobUnlocked = false;
+  cobOpen = false;
+  coordSystem = "std";
+  layout.open.cob = false;
+  $("cobGate").hidden = true;
+  try { localStorage.removeItem("unlocked_cob"); } catch {}
+  updateCobUI();
+  updateCoordSwitchLabels();
+  saveLayout();
+  resetCobLockStage();
+  listVectors();
+}
+
+// ---- chapter verification gate & logic (Eigenvalues & Eigenvectors) ----
+let eigUnlocked = false, eigOpen = false, eigKeyBusy = false;
+try { eigUnlocked = localStorage.getItem("unlocked_eig") === "1"; } catch {}
+
+const eigPalette = ["#e11d48", "#0284c7", "#059669"];
+const eigLightBg = ["rgba(255,241,242,0.95)", "rgba(240,249,255,0.95)", "rgba(236,253,245,0.95)"];
+const eigTextCol = ["#be123c", "#0369a1", "#047857"];
+
+function subLambdaI(A, lam) {
+  return A.map((row, i) => row.map((x, j) => i === j ? x - lam : x));
+}
+
+function solveRealEigenvalues(A) {
+  const dim = A.length;
+  if (dim === 2) {
+    const tr = A[0][0] + A[1][1];
+    const d = det(A);
+    const disc = tr * tr - 4 * d;
+    if (disc < -1e-7) {
+      return { real: [], complex: { re: cleanNum(tr / 2), im: cleanNum(Math.sqrt(-disc) / 2) } };
+    }
+    if (Math.abs(disc) <= 1e-7) {
+      return { real: [tr / 2], complex: null };
+    }
+    const s = Math.sqrt(disc);
+    const l1 = (tr + s) / 2, l2 = (tr - s) / 2;
+    return { real: Math.abs(l1 - l2) < 1e-6 ? [l1] : [l1, l2].sort((a, b) => b - a), complex: null };
+  }
+  const [[a,b,c],[d,e,f],[g,h,i]] = A;
+  const c1 = a + e + i;
+  const c2 = (a*e - b*d) + (a*i - c*g) + (e*i - f*h);
+  const c3 = det(A);
+  const p = c2 - c1 * c1 / 3;
+  const q = -2 * c1 * c1 * c1 / 27 + c1 * c2 / 3 - c3;
+  const disc = (q / 2) ** 2 + (p / 3) ** 3;
+  let roots = [];
+  let complexNote = null;
+  if (disc > 1e-9) {
+    const sqrtD = Math.sqrt(disc);
+    const u = Math.cbrt(-q / 2 + sqrtD);
+    const v = Math.cbrt(-q / 2 - sqrtD);
+    const t0 = u + v;
+    roots = [t0 + c1 / 3];
+    const re = -t0 / 2 + c1 / 3;
+    const im = Math.abs((Math.sqrt(3) / 2) * (u - v));
+    complexNote = { re: cleanNum(re), im: cleanNum(im) };
+  } else if (Math.abs(disc) <= 1e-9) {
+    const u = Math.cbrt(-q / 2);
+    roots = [2 * u + c1 / 3, -u + c1 / 3];
+  } else {
+    const r = 2 * Math.sqrt(-p / 3);
+    const arg = Math.max(-1, Math.min(1, (-q / 2) / Math.sqrt((-p / 3) ** 3)));
+    const phi = Math.acos(arg) / 3;
+    roots = [
+      r * Math.cos(phi) + c1 / 3,
+      r * Math.cos(phi + 2 * Math.PI / 3) + c1 / 3,
+      r * Math.cos(phi + 4 * Math.PI / 3) + c1 / 3
+    ];
+  }
+  roots.sort((x, y) => y - x);
+  const unique = [];
+  for (const rv of roots) {
+    if (!unique.some(u => Math.abs(u - rv) < 1e-5)) unique.push(rv);
+  }
+  return { real: unique, complex: complexNote };
+}
+
+function analyzeEigen(A) {
+  const { real, complex } = solveRealEigenvalues(A);
+  const items = [];
+  for (const lam of real) {
+    const B = subLambdaI(A, lam);
+    const sub = analyzeSubspaces(B);
+    let basis = sub.kerBasis;
+    if (!basis.length && A.length === 2) {
+      const r0 = [B[0][0], B[0][1]], r1 = [B[1][0], B[1][1]];
+      const row = Math.hypot(...r0) >= Math.hypot(...r1) ? r0 : r1;
+      if (Math.hypot(...row) > 1e-8) basis = [[-row[1], row[0]]];
+      else basis = [[1, 0], [0, 1]];
+    }
+    const unitBasis = basis.map(v => {
+      const len = Math.hypot(...v);
+      return len > 1e-8 ? v.map(x => x / len) : v;
+    });
+    items.push({
+      lambda: cleanNum(lam),
+      rawLambda: lam,
+      basis,
+      unitBasis,
+      ortho: orthonormalize(basis),
+      dim: unitBasis.length
+    });
+  }
+  return { items, complex, fullDim: A.length };
+}
+
+function useEigenbasisAsB() {
+  const A = getAnalysisMatrix();
+  const { items } = analyzeEigen(A);
+  const cols = [];
+  for (const it of items) for (const v of it.basis) if (cols.length < n) cols.push(v);
+  if (cols.length !== n) return;
+  const P = identity().map((row, i) => row.map((_, j) => cleanNum(cols[j][i])));
+  if (!inverse(P)) return;
+  openTab(2);
+  if (!cobUnlocked) unlockCob();
+  fillBasisMatrix(P);
+  coordSystem = "B";
+  updateCoordSwitchLabels();
+  listVectors();
+}
+
+function testEigenvector(idx) {
+  const A = getAnalysisMatrix();
+  const { items } = analyzeEigen(A);
+  const it = items[idx];
+  if (!it || !it.unitBasis.length) return;
+  const u = it.unitBasis[0].map(cleanNum);
+  // Replace any previously tested eigenvector so w never stacks
+  vecs = vecs.filter(v => !v.isEigTest);
+  if ($("showCombo")) $("showCombo").checked = false;
+  const used = vecs.map(v => v.name);
+  let k = 1;
+  while (used.includes(k)) k++;
+  vecs.push({ v: u, c: 1, name: k, color: eigPalette[idx % eigPalette.length], isEigTest: true });
+  listVectors();
+  if (!composite && $("transformOn").checked) play();
+}
+
+function drawEigenOverlay() {
+  if (chapter !== 3 || !eigUnlocked || !$("transformOn").checked || !$("showEigen") || !$("showEigen").checked) return;
+  const A = getAnalysisMatrix();
+  const { items, fullDim } = analyzeEigen(A);
+  if (!items.length) return;
+  if (items.length === 1 && items[0].dim === fullDim) return;
+
+  const [ox, oy] = toScreen(Array(n).fill(0));
+  items.forEach((it, idx) => {
+    const col = eigPalette[idx % eigPalette.length];
+    const bg = eigLightBg[idx % eigLightBg.length];
+    const txt = eigTextCol[idx % eigTextCol.length];
+    if (it.dim === 2 && n === 3) {
+      drawSubspacePlane3D(
+        it.ortho[0],
+        it.ortho[1],
+        idx === 0 ? "rgba(225,29,72,0.10)" : idx === 1 ? "rgba(2,132,199,0.10)" : "rgba(5,150,105,0.10)",
+        col,
+        "rgba(100,116,139,0.22)",
+        [6, 4],
+        `λ${idx + 1} = ${it.lambda} (plane)`,
+        bg,
+        col,
+        txt
+      );
+    } else if (it.dim === 1) {
+      const u = it.unitBasis[0];
+      drawSubspaceLine(
+        u,
+        col,
+        2.2,
+        [5, 5],
+        `λ${idx + 1} = ${it.lambda}`,
+        bg,
+        col,
+        txt
+      );
+      const scaled = u.map(x => x * it.rawLambda);
+      const [sx, sy] = toScreen(scaled);
+      if (Math.abs(it.rawLambda) > 1e-4) {
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(sx, sy);
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 5;
+        ctx.lineCap = "round";
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(sx, sy, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  });
+}
+
+function showEigenCard() {
+  const box = $("eigInfo");
+  if (!box || !eigUnlocked) return;
+  if (!$("transformOn").checked) {
+    box.innerHTML = `<div class="card" style="margin-bottom:0"><p class="inv-note" style="margin:0">Enable <b>Transformation mode</b> to compute eigenvalues &amp; eigenvectors.</p></div>`;
+    return;
+  }
+  const A = getAnalysisMatrix();
+  const { items, complex, fullDim } = analyzeEigen(A);
+  const inB = typeof usingBasisB === "function" && usingBasisB();
+  const invP = inB ? inverse(readBasisMatrix()) : null;
+  const fmtV = v => fmtSubVec(inB && invP ? apply(invP, v) : v);
+  const bBadge = inB ? ` <span class="sub-dim-pill" style="color:#ddd6fe;border-color:#7c3aed;background:rgba(124,58,237,0.22)">in B</span>` : "";
+
+  if (!items.length) {
+    const cxTxt = complex ? `${complex.re} ± ${Math.abs(complex.im)}i` : "none real";
+    box.innerHTML =
+      `<div class="card" style="margin-bottom:0">` +
+      `<div style="font-size:12.5px;color:#fbbf24;font-weight:600;margin-bottom:4px">No real eigenvalues</div>` +
+      `<p class="sub-desc">Complex pair: <b>λ = ${cxTxt}</b> — no line stays fixed on its span (rotation / spiral).</p>` +
+      `</div>`;
+    return;
+  }
+
+  let totalEigDims = 0;
+  const cards = items.map((it, idx) => {
+    totalEigDims += it.dim;
+    const col = eigPalette[idx % eigPalette.length];
+    const testBtn = it.dim === 1 && !composite
+      ? `<div class="bar" style="margin-top:6px"><button onclick="testEigenvector(${idx})" style="font-size:11.5px;padding:3px 9px">Test u → λu</button></div>`
+      : "";
+    const body = it.dim === fullDim
+      ? `<p class="sub-desc">Every nonzero vector in ${fullDim === 2 ? "ℝ²" : "ℝ³"} is an eigenvector (pure scaling by <b>${it.lambda}</b>).</p>`
+      : `<div class="sub-basis">span{ ${it.basis.map(fmtV).join(", ")} }${bBadge}</div>${testBtn}`;
+    return `<div class="card" style="padding:8px 10px;margin-bottom:7px">` +
+      `<div class="sub-space-head">` +
+      `<span class="sub-space-title"><span class="eig-dot" style="background:${col}"></span>Eigenvalue ${idx + 1}</span>` +
+      `<span class="eig-val-pill">λ = ${it.lambda}</span>` +
+      `</div>` + body + `</div>`;
+  }).join("");
+
+  const cxNote = complex
+    ? `<p class="inv-note" style="margin:2px 0 6px">+ complex conjugate pair: <b>${complex.re} ± ${Math.abs(complex.im)}i</b></p>`
+    : "";
+  const diagBtn = totalEigDims === fullDim && !(items.length === 1 && items[0].dim === fullDim)
+    ? `<div class="bar" style="margin-top:4px"><button onclick="useEigenbasisAsB()" style="font-size:12px;padding:4px 10px">Use eigenbasis as B</button></div>`
+    : totalEigDims < fullDim
+      ? `<p class="inv-note" style="margin:2px 0 0">Not diagonalizable over ℝ (missing independent eigenvectors).</p>`
+      : "";
+
+  box.innerHTML = cards + cxNote + diagBtn;
+}
+
+function updateEigUI() {
+  applySectionOpenUI("eigen");
+}
+
+function resetEigLockStage() {
+  eigKeyBusy = false;
+  const stage = $("eigLockStage"), key = $("eigDragKey");
+  stage.classList.remove("dragging", "returning", "unlocking", "opened", "shake");
+  stage.style.setProperty("--near", "0");
+  key.style.transform = "";
+  $("eigLockHint").textContent = "Drag key into lock (or click)";
+  $("eigLockHint").style.color = "#93a1c4";
+  stage.querySelectorAll(".spark").forEach(el => el.remove());
+}
+
+function burstEigSparks() {
+  const wrap = $("eigPadlockWrap");
+  const sparkColors = ["#fbbf24", "#e11d48", "#0284c7", "#fff"];
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.25;
+    const dist = 28 + Math.random() * 20;
+    const s = document.createElement("span");
+    s.className = "spark";
+    s.style.background = sparkColors[i % sparkColors.length];
+    s.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    s.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+    wrap.appendChild(s);
+    setTimeout(() => s.remove(), 650);
+  }
+}
+
+function eigLockMaxX() {
+  const key = $("eigDragKey"), lock = $("eigPadlockWrap");
+  return Math.max(40, (lock.offsetLeft + lock.offsetWidth / 2) - (key.offsetLeft + key.offsetWidth * 0.72));
+}
+
+function playEigUnlockSequence() {
+  if (eigKeyBusy || eigUnlocked) return;
+  eigKeyBusy = true;
+  const stage = $("eigLockStage"), key = $("eigDragKey");
+  const targetX = eigLockMaxX();
+  stage.classList.remove("dragging", "returning");
+  stage.classList.add("unlocking");
+  stage.style.setProperty("--near", "1");
+  key.style.transform = `translateX(${targetX}px) rotate(0deg)`;
+  $("eigLockHint").textContent = "Turning key...";
+
+  setTimeout(() => {
+    key.style.transform = `translateX(${targetX}px) rotate(-90deg)`;
+  }, 240);
+
+  setTimeout(() => {
+    stage.classList.add("opened", "shake");
+    $("eigLockHint").textContent = "Unlocked!";
+    $("eigLockHint").style.color = "#6ee7a0";
+    burstEigSparks();
+  }, 520);
+
+  setTimeout(() => {
+    unlockEig();
+    resetEigLockStage();
+  }, 1050);
+}
+
+(() => {
+  let startX = 0, curX = 0, maxX = 0, moved = false;
+  const key = $("eigDragKey"), stage = $("eigLockStage");
+
+  key.addEventListener("pointerdown", e => {
+    if (eigKeyBusy || eigUnlocked) return;
+    key.setPointerCapture(e.pointerId);
+    startX = e.clientX;
+    curX = 0;
+    moved = false;
+    maxX = eigLockMaxX();
+    stage.classList.remove("returning");
+    stage.classList.add("dragging");
+  });
+
+  key.addEventListener("pointermove", e => {
+    if (!key.hasPointerCapture(e.pointerId) || eigKeyBusy) return;
+    const raw = e.clientX - startX;
+    if (Math.abs(raw) > 5) moved = true;
+    curX = Math.max(0, Math.min(maxX, raw));
+    key.style.transform = `translateX(${curX}px) rotate(${(curX / maxX) * 6}deg)`;
+    stage.style.setProperty("--near", (curX / maxX).toFixed(2));
+  });
+
+  const endDrag = () => {
+    if (eigKeyBusy || !stage.classList.contains("dragging")) return;
+    stage.classList.remove("dragging");
+    if (!moved || curX >= maxX * 0.68) {
+      playEigUnlockSequence();
+    } else {
+      stage.classList.add("returning");
+      key.style.transform = "";
+      stage.style.setProperty("--near", "0");
+    }
+  };
+  key.addEventListener("pointerup", endDrag);
+  key.addEventListener("pointercancel", endDrag);
+})();
+
+function toggleEigSection() {
+  if (!eigUnlocked) {
+    const show = $("eigGate").hidden;
+    $("eigGate").hidden = !show;
+    eigOpen = show;
+    secEl("eigen").setAttribute("data-open", String(show));
+    $("eigHead").setAttribute("aria-expanded", String(show));
+    if (show) resetEigLockStage();
+    return;
+  }
+  eigOpen = !eigOpen;
+  layout.open.eigen = eigOpen;
+  updateEigUI();
+  saveLayout();
+}
+
+function unlockEig() {
+  eigUnlocked = true;
+  eigOpen = true;
+  layout.open.eigen = true;
+  try { localStorage.setItem("unlocked_eig", "1"); } catch {}
+  updateEigUI();
+  saveLayout();
+  showEigenCard();
+  draw();
+}
+
+function closeEigGate() {
+  const stage = $("eigLockStage");
+  stage.classList.remove("shake");
+  void stage.offsetWidth;
+  stage.classList.add("shake");
+  setTimeout(() => {
+    $("eigGate").hidden = true;
+    eigOpen = false;
+    secEl("eigen").setAttribute("data-open", "false");
+    $("eigHead").setAttribute("aria-expanded", "false");
+    resetEigLockStage();
+  }, 260);
+}
+
+function lockEig() {
+  eigUnlocked = false;
+  eigOpen = false;
+  layout.open.eigen = false;
+  $("eigGate").hidden = true;
+  try { localStorage.removeItem("unlocked_eig"); } catch {}
+  updateEigUI();
+  saveLayout();
+  resetEigLockStage();
+  draw();
+}
+
+// ---- vector sandbox ----
+let vecs = [];
+const palette = ["#9333ea", "#0891b2", "#db2777", "#b45309", "#4d7c0f"];
+const show = v => "⟨" + v.map(x => +x.toFixed(3)).join(", ") + "⟩";
+const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+const weight = u => $("useWeights").checked ? u.c : 1;
+const combine = () => vecs.reduce((w, u) => w.map((x, i) => x + weight(u) * u.v[i]), Array(n).fill(0));
+
+function addVector() {
+  const raw = [$("vx"), $("vy"), $("vz")].slice(0, n).map(el => Number(el.value));
+  const v = usingBasisB() ? apply(readBasisMatrix(), raw) : raw;
+  const used = vecs.map(u => u.name);
+  let k = 1;
+  while (used.includes(k)) k++;
+  vecs.push({ v, c: 1, name: k, color: palette[(k - 1) % palette.length] });
+  listVectors();
+}
+
+function updateVecCoord(i, j, val) {
+  const num = Number(val);
+  if (usingBasisB()) {
+    const P = readBasisMatrix();
+    const invP = inverse(P);
+    const vb = apply(invP, vecs[i].v);
+    vb[j] = num;
+    vecs[i].v = apply(P, vb);
+  } else {
+    vecs[i].v[j] = num;
+  }
+  draw();
+}
+
+function listVectors() {
+  const inB = usingBasisB();
+  const invP = inB ? inverse(readBasisMatrix()) : null;
+  const tag = inB ? `<span style="font-size:11px;color:#c4b5fd;margin-left:3px">[B]</span>` : "";
+  $("vectors").innerHTML = vecs.map((u, i) => {
+    const coords = inB ? apply(invP, u.v) : u.v;
+    return `
+    <p style="margin:12px 0 2px"><b style="color:${u.color}">●</b> v${u.name}${tag} = ⟨ ${coords.map((x, j) =>
+      `<input type="number" id="vt${i}_${j}" value="${cleanNum(x)}" step="any" oninput="updateVecCoord(${i}, ${j}, this.value)">`
+    ).join(", ")} ⟩
+      <button onclick="vecs.splice(${i}, 1); listVectors()">×</button></p>
+    <label ${$("useWeights").checked ? "" : "hidden"}>weight <input type="range" min="-3" max="3" step="0.1" value="${u.c}"
+      oninput="vecs[${i}].c = Number(this.value); draw()"></label>`;
+  }).join("");
+  draw();
+}
+
+// Gram-Schmidt: a vector with nothing left over is a combination of earlier ones
+function analyze(list) {
+  const basis = [], relations = [];
+  list.forEach((v, i) => {
+    let rest = v.slice(), co = list.map((_, j) => +(i === j));
+    for (const b of basis) {
+      const f = dot(rest, b.rest) / dot(b.rest, b.rest);
+      rest = rest.map((x, k) => x - f * b.rest[k]);
+      co = co.map((x, k) => x - f * b.co[k]);
+    }
+    if (Math.hypot(...rest) > 1e-6 * Math.max(1, Math.hypot(...v))) return basis.push({ rest, co });
+    const terms = co.map((x, j) => j !== i && Math.abs(x) > 1e-6
+      ? `(${+(-x).toFixed(3)}) v${vecs[j].name}` : "").filter(Boolean);
+    relations.push(`v${vecs[i].name} = ${terms.join(" + ") || "0"}`);
+  });
+  return { rank: basis.length, relations };
+}
+
+function report(list) {
+  const { rank, relations } = analyze(list);
+  const span = ["only the origin", "a line", n === 2 ? "the whole plane" : "a plane", "all of 3D space"][rank];
+  return (relations.length ? "<b style='color:#ff8a8a'>Dependent</b><br>" + relations.join("<br>")
+    : "<b style='color:#6ee7a0'>Independent</b>") + "<br>Span: " + span;
+}
+
+function drawVectors() {
+  const simInvP = showingSimilarity ? inverse(readBasisMatrix()) : null;
+  const vecForDraw = v => (simInvP ? apply(simInvP, v) : v);
+  for (const v of vecs) {
+    const u = { ...v, v: vecForDraw(v.v), name: simInvP ? v.name + " [B]" : v.name };
+    const c = weight(u);
+    if (c === 1) { arrow(u.v, u.color, "v" + u.name); continue; }
+    ctx.globalAlpha = 0.3;                       // the original, faded
+    arrow(u.v, u.color, "v" + u.name);
+    ctx.globalAlpha = 1;
+    arrow(u.v.map(x => c * x), u.color, c + " v" + u.name);   // the scaled copy
+  }
+  if (!vecs.length) {
+    $("combo").textContent = $("dep").textContent = "Add a vector to begin.";
+    return;
+  }
+  if (chapter === 2 && $("showCombo").checked) {          // tip to tail, then the result w
+    let at = Array(n).fill(0);
+    ctx.setLineDash([6, 4]);
+    for (const u of vecs) {
+      const next = at.map((x, i) => x + weight(u) * vecForDraw(u.v)[i]);
+      path([at, next], u.color, 2);
+      at = next;
+    }
+    if (vecs.length === 2) {             // the other two sides of the parallelogram
+      const [first, second] = vecs;
+      path([vecForDraw(second.v).map(x => weight(second) * x), at], first.color, 2);
+    }
+    if (vecs.length === 3) {
+      const sides = vecs.map(u => vecForDraw(u.v).map(x => weight(u) * x));
+      ctx.globalAlpha = 0.35;
+      for (let corner = 0; corner < 8; corner++)
+        sides.forEach((side, i) => {
+          if (corner & (1 << i)) return;         // this corner already uses side i
+          const start = side.map((_, k) => sides.reduce((sum, t, j) =>
+            sum + ((corner >> j) & 1) * t[k], 0));
+          path([start, start.map((x, k) => x + side[k])], vecs[i].color, 1.5);
+        });
+      ctx.globalAlpha = 1;
+    }
+    ctx.setLineDash([]);
+    arrow(at, "#111", "w");
+  }
+  const w = combine(), moved = $("transformOn").checked;
+  const inB = usingBasisB();
+  const invP = inB ? inverse(readBasisMatrix()) : null;
+  const fmtW = vec => show(inB ? apply(invP, vec) : vec);
+  const wLabel = inB || simInvP ? "w<sub>B</sub> = " : "w = ";
+  const shownW = vecForDraw(w);
+  $("combo").innerHTML = wLabel + vecs.map(u => `(${weight(u)}) v${u.name}`).join(" + ") +
+    " = " + fmtW(shownW) + (moved ? (simInvP ? "<br>After P⁻¹MP: " : "<br>After M: ") + fmtW(apply(M, shownW)) : "");
+  $("dep").innerHTML = report(vecs.map(u => u.v)) +
+    (moved ? "<br><br>After M:<br>" + report(vecs.map(u => apply(M, u.v))) : "");
+}
+
+function toggleTransform() {
+  const off = !$("transformOn").checked;
+  $("tfMatrix").inert = $("detBody").inert = $("compositionBody").inert = off;
+  $("subspacesBody").inert = off;
+  secEl("subspaces").classList.toggle("is-inert", off);
+  $("invSecBody").inert = off;
+  secEl("inverse").classList.toggle("is-inert", off);
+  $("eigSecBody").inert = off;
+  secEl("eigen").classList.toggle("is-inert", off);
+  reset();
+}
+
+function draw() {
+  sharpen();
+  ctx.clearRect(0, 0, 600, 600);
+  if (n === 2) grid2D();
+  else {
+    const step = spacing(60).major, at = [-2, -1, 0, 1, 2].map(k => k * step), end = 2 * step;
+    if ($("showGrid").checked && !usingBasisB())       // lines in all three directions
+      for (const i of at) for (const j of at) {
+        const c = similarityStep === 3 ? "rgba(139,92,246,0.32)" : "rgba(80,110,190,0.25)";
+        path([[-end, i, j], [end, i, j]], c);
+        path([[i, -end, j], [i, end, j]], c);
+        path([[i, j, -end], [i, j, end]], c);
+      }
+    drawAxes(step);                  // always shown
+  }
+  if (usingBasisB()) {
+    drawGhost();
+    drawChangeOfBasisOverlay();
+  } else if ($("ghost").checked && $("showBasis").checked) {
+    drawGhost();
+  }
+  drawSubspacesOverlay();
+  drawEigenOverlay();
+  if (window.SubLab) SubLab.drawOverlay();
+  const dVal = det(M);
+  const dClean = Math.abs(dVal) < 1e-6 ? 0 : +dVal.toFixed(2);
+  const dSign = dClean > 0 ? "pos" : dClean < 0 ? "neg" : "zero";
+
+  if ($("showBasis").checked && !usingBasisB()) {
+    if ($("showDetArea") && $("showDetArea").checked && dClean !== 0) {
+      const fillCol = dClean > 0
+        ? (n === 2 ? "rgba(16,185,129,0.18)" : "rgba(16,185,129,0.11)")
+        : (n === 2 ? "rgba(239,68,68,0.20)" : "rgba(239,68,68,0.13)");
+      if (n === 2) {
+        const quad = [[0,0], [1,0], [1,1], [0,1]];
+        ctx.save();
+        ctx.beginPath();
+        quad.forEach((p, idx) => {
+          const pt = toScreen(apply(M, p));
+          if (idx === 0) ctx.moveTo(...pt);
+          else ctx.lineTo(...pt);
+        });
+        ctx.closePath();
+        ctx.fillStyle = fillCol;
+        ctx.fill();
+        const [cx, cy] = toScreen(apply(M, [0.5, 0.5]));
+        const p0 = toScreen(apply(M, [0, 0])), p1 = toScreen(apply(M, [1, 0])), p2 = toScreen(apply(M, [0, 1]));
+        if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > 28 && Math.hypot(p2[0] - p0[0], p2[1] - p0[1]) > 28) {
+          ctx.font = "600 12px Georgia, serif";
+          ctx.fillStyle = dClean > 0 ? "#047857" : "#b91c1c";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(dClean < 0 ? `−${Math.abs(dClean)}` : `${dClean}`, cx, cy);
+        }
+        ctx.restore();
+      } else {
+        const faces = [
+          [[0,0,0],[1,0,0],[1,1,0],[0,1,0]],
+          [[0,0,1],[1,0,1],[1,1,1],[0,1,1]],
+          [[0,0,0],[1,0,0],[1,0,1],[0,0,1]],
+          [[0,1,0],[1,1,0],[1,1,1],[0,1,1]],
+          [[0,0,0],[0,1,0],[0,1,1],[0,0,1]],
+          [[1,0,0],[1,1,0],[1,1,1],[1,0,1]]
+        ];
+        ctx.save();
+        ctx.fillStyle = fillCol;
+        for (const face of faces) {
+          ctx.beginPath();
+          face.forEach((p, idx) => {
+            const pt = toScreen(apply(M, p));
+            if (idx === 0) ctx.moveTo(...pt);
+            else ctx.lineTo(...pt);
+          });
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    if (n === 2) {                   // unit square
+      path([[0,0], [1,0], [1,1], [0,1], [0,0]], dClean < 0 ? "#dc2626" : "crimson", 2);
+    } else {                         // unit cube
+      for (const a of [0, 1]) for (const b of [0, 1]) {
+        const edgeCol = dClean < 0 ? "#dc2626" : "crimson";
+        path([[0,a,b], [1,a,b]], edgeCol, 2);
+        path([[a,0,b], [a,1,b]], edgeCol, 2);
+        path([[a,b,0], [a,b,1]], edgeCol, 2);
+      }
+    }
+    identity().forEach((e, i) => arrow(e, colors[i], (showingSimilarity && similarityStep === 3
+      ? ["[Mb₁]B", "[Mb₂]B", "[Mb₃]B"] : ["î", "ĵ", "k̂"])[i]));
+  }
+  drawVectors();
+  if (similarityStep === 3) drawCanvasBadge(118, 22, "Reading B-coordinates (P⁻¹MP)", "rgba(245,243,255,0.95)", "#7c3aed", "#5b21b6");
+  const infoEl = $("info");
+  infoEl.textContent = "det = " + dClean;
+  infoEl.className = "det-val " + dSign;
+  const pillEl = $("detPill");
+  if (pillEl) {
+    pillEl.className = "det-pill " + dSign;
+    pillEl.textContent = dClean > 0
+      ? "Orientation preserved"
+      : dClean < 0
+        ? "Orientation flipped"
+        : "Space collapsed";
+  }
+  const metaEl = $("detMeta");
+  if (metaEl) {
+    const noun = n === 2 ? "Area" : "Volume";
+    const shape = n === 2 ? "Unit square" : "Unit cube";
+    metaEl.textContent = dClean === 0
+      ? `${shape} squished flat — zero ${noun.toLowerCase()}.`
+      : `${noun} scaled by ${+Math.abs(dVal).toFixed(2)}×${dClean < 0 ? " (reflected)" : ""}.`;
+  }
+  const toggleLbl = $("detToggleLabel");
+  if (toggleLbl) toggleLbl.textContent = n === 2 ? "Shade unit area" : "Shade unit volume";
+  const swEl = $("detSwatch");
+  if (swEl) {
+    swEl.style.background = dClean > 0 ? "rgba(16,185,129,0.55)" : dClean < 0 ? "rgba(239,68,68,0.55)" : "rgba(251,191,36,0.55)";
+    swEl.style.borderColor = dClean > 0 ? "#10b981" : dClean < 0 ? "#ef4444" : "#f59e0b";
+  }
+  showSubspacesCard();
+  showInverseCard();
+  showCobCard();
+  showEigenCard();
+}
+
+// ---- controls ----
+const inputs = () => [...$("matrix").querySelectorAll("input")];
+const fill = values => inputs().forEach((el, i) => el.value = +values[i].toFixed(3));
+
+let steps = [], composite = false, wait;
+
+function stop() {
+  cancelAnimationFrame(anim);
+  clearTimeout(wait);
+}
+
+// morph the grid from one matrix to another, then call done
+function animate(from, to, done) {
+  let start;
+  anim = requestAnimationFrame(function frame(time) {
+    start ??= time;
+    const t = Math.max(0, Math.min((time - start) / 1500, 1));
+    M = from.map((row, i) => row.map((x, j) => x + (to[i][j] - x) * t));
+    draw();
+    if (t < 1) anim = requestAnimationFrame(frame);
+    else if (done) done();
+  });
+}
+
+function readMatrix() {
+  const v = inputs().map(el => Number(el.value));
+  return identity().map((row, i) => row.map((_, j) => v[i*n + j]));
+}
+
+function play() {
+  stop();
+  clearSimilarity();
+  $("invStatus").textContent = "";
+  animate(identity(), readMatrix());
+}
+
+// 1st click (when transformed): pull the grid back to I (M → I)
+// 2nd click (when back at I):   apply M⁻¹ directly (I → M⁻¹)
+function undoTransform() {
+  stop();
+  const inv = inverse(readMatrix());
+  if (!inv) {
+    $("invStatus").innerHTML = "<span class='inv-warn'>Can't undo — det = 0, so no M⁻¹ exists.</span>";
+    return;
+  }
+  if (!isIdentity(M)) {
+    $("invStatus").textContent = "Undoing back to I — click Undo again to see M⁻¹.";
+    animate(M, identity());
+  } else {
+    $("invStatus").textContent = "Showing M⁻¹ (applied to I).";
+    animate(identity(), inv);
+  }
+}
+
+// 2nd button: always animate M⁻¹ straight from the identity grid
+function showInverse() {
+  stop();
+  const inv = inverse(readMatrix());
+  if (!inv) {
+    $("invStatus").innerHTML = "<span class='inv-warn'>Can't show M⁻¹ — det = 0, so no inverse exists.</span>";
+    return;
+  }
+  $("invStatus").textContent = "Showing M⁻¹ (applied to I).";
+  animate(identity(), inv);
+}
+
+function reset() {
+  stop();
+  clearSimilarity();
+  M = identity();
+  $("status").textContent = "";
+  $("invStatus").textContent = "";
+  draw();
+}
+
+// matrix product BA: first A, then B
+const multiply = (B, A) => B.map(row =>
+  A[0].map((_, j) => row.reduce((sum, x, k) => sum + x * A[k][j], 0)));
+
+function addStep() {
+  steps.push(readMatrix());
+  showSteps();
+}
+
+function showSteps() {
+  reset();
+  $("list").innerHTML = steps.map((A, i) =>
+    `<li>M${i + 1} = [${A.map(row => row.join(", ")).join(" ; ")}]</li>`).join("");
+}
+
+function runSteps() {
+  reset();
+  if (!steps.length) { $("status").textContent = "Add a matrix first."; return; }
+  const name = k => Array.from({length: k}, (_, i) => "M" + (k - i)).join(" ");
+  if (!$("oneByOne").checked) {
+    const total = steps.reduce((sum, A) => multiply(A, sum), identity());
+    $("status").textContent = "Showing " + name(steps.length);
+    return animate(identity(), total);
+  }
+  (function next(k, current) {
+    const product = multiply(steps[k], current);
+    $("status").textContent = `Step ${k + 1} of ${steps.length}: ${name(k + 1)}`;
+    animate(current, product, () => {
+      if (k + 1 < steps.length) wait = setTimeout(() => next(k + 1, product), 800);
+    });
+  })(0, identity());
+}
+
+const presets = {
+  2: { "Figure 1.6": [3,1,2,3], Shear: [1,1,0,1], "Rotate 90°": [0,-1,1,0], Projection: [1,0,0,0] },
+  3: { Stretch: [2,0,0, 0,1,0, 0,0,1.5], Shear: [1,0,1, 0,1,0, 0,0,1],
+       "Rotate about z": [0,-1,0, 1,0,0, 0,0,1], "Flatten to xy": [1,0,0, 0,1,0, 0,0,0],
+       "Flatten to line": [1,0,0, 0,0,0, 0,0,0] }
+};
+
+function setMode(size) {
+  n = size;
+  unit = n === 2 ? 50 : 70;
+  pan = [0, 0];
+  yaw = 0.6;
+  pitch = 0.45;
+  $("m2").className = n === 2 ? "on" : "";
+  $("m3").className = n === 3 ? "on" : "";
+  $("matrixHint").textContent = n === 2
+    ? "Drag the tips of î and ĵ, or enter coordinates."
+    : "Enter coordinates below (drag canvas to rotate).";
+  $("matrix").style.gridTemplateColumns = `repeat(${n}, auto)`;
+  $("matrix").innerHTML = '<input type="number" step="any">'.repeat(n * n);
+  inputs().forEach(el => el.oninput = () => { $("invStatus").textContent = ""; showSubspacesCard(); draw(); });
+  fill(identity().flat());
+  $("presets").innerHTML = "";
+  for (const [name, values] of Object.entries(presets[n])) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => { fill(values); if (!composite) play(); else { showSubspacesCard(); draw(); } };
+    $("presets").append(b);
+  }
+  $("vz").hidden = n === 2;
+  if (window.SubLab) SubLab.syncMode();
+  vecs = [];
+  M = identity();
+  steps = [];
+  buildCobMatrixUI();
+  listVectors();
+  showSteps();
+}
+
+function zoom(factor) {
+  const next = Math.min(100000, Math.max(0.5, unit * factor));
+  pan = pan.map(p => p * next / unit);
+  unit = next;
+  draw();
+}
+
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  zoom(e.deltaY < 0 ? 1.1 : 0.9);
+}, { passive: false });
+
+let dragFactor = 1;                        // weight of the tip being dragged
+let dragging = null;                        // 0 for î, 1 for ĵ, null for the view
+
+const pointer = e => {                      // mouse position in canvas pixels
+  const box = canvas.getBoundingClientRect();
+  const s = 600 / canvas.clientWidth;
+  return [(e.clientX - box.left - canvas.clientLeft) * s,
+          (e.clientY - box.top - canvas.clientTop) * s];
+};
+
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId);
+  dragging = null;
+  if (n !== 2) return;
+  const [px, py] = pointer(e);
+  if (window.SubLab && SubLab.pointerDown(px, py)) return;
+  const near = v => {
+    const [x, y] = toScreen(v);
+    return Math.hypot(px - x, py - y) < 20;
+  };
+  if (!composite && $("transformOn").checked && $("showBasis").checked)
+    for (const i of [0, 1]) if (near([M[0][i], M[1][i]])) dragging = i;
+  if (!showingSimilarity && Math.abs(det(M)) > 0.01)   // can only undo M if det is not 0
+    vecs.forEach((u, k) => {
+      for (const c of [1, weight(u)])
+        if (c !== 0 && near(apply(M, u.v.map(x => c * x)))) {
+          dragging = 2 + k;
+          dragFactor = c;
+        }
+    });
+  if (dragging !== null && dragging < 2) stop();
+});
+
+function dragVector(e) {
+  const [px, py] = pointer(e);
+  const { major, parts } = spacing();
+  const step = major / parts;
+  const v = [(px - 300 - pan[0]) / unit, (300 + pan[1] - py) / unit].map(x => {
+    const near = Math.round(x / step) * step;       // snap when close to a line
+    return +(Math.abs(x - near) * unit < 6 ? near : x).toFixed(4);
+  });
+  if (dragging >= 2) {                      // a sandbox vector: undo M first
+    const [[a, b], [c, d]] = M, D = det(M), k = dragging - 2;
+    vecs[k].v = [(d*v[0] - b*v[1]) / D, (a*v[1] - c*v[0]) / D].map(x => +(x / dragFactor).toFixed(4));
+    const shown = usingBasisB() ? apply(inverse(readBasisMatrix()), vecs[k].v) : vecs[k].v;
+    shown.forEach((x, j) => $(`vt${k}_${j}`).value = cleanNum(x));
+    return draw();
+  }
+  M[0][dragging] = v[0];                    // the arrow is a column of M
+  M[1][dragging] = v[1];
+  fill(M.flat());
+  $("invStatus").textContent = "";
+  draw();
+}
+canvas.addEventListener("pointermove", e => {
+  if (!canvas.hasPointerCapture(e.pointerId)) return;
+  if (window.SubLab && SubLab.pointerMove(pointer(e))) return;
+  if (dragging !== null) return dragVector(e);
+  const s = 600 / canvas.clientWidth;
+  if (n === 2) {
+    pan[0] += e.movementX * s;
+    pan[1] += e.movementY * s;
+  } else {
+    yaw += e.movementX * 0.01;
+    pitch = Math.min(1.5, Math.max(0, pitch + e.movementY * 0.01));
+  }
+  draw();
+});
+canvas.addEventListener("pointerup", () => { if (window.SubLab) SubLab.pointerUp(); });
+canvas.addEventListener("pointercancel", () => { if (window.SubLab) SubLab.pointerUp(); });
+
+// ---- dot product section (its own names, so nothing clashes) ----
+const Dot = (() => {
+const $ = id => document.getElementById(id);
+const board = $("dboard").getContext("2d"), strip = $("dline").getContext("2d");
+let unit = 60, pan = [0, 0], moving = false;
+
+function home() {
+  unit = 60;
+  pan = [0, 0];
+  draw();
+}
+
+function zoom(factor) {
+  const next = Math.min(3000, Math.max(3, unit * factor));
+  pan = pan.map(p => p * next / unit);
+  unit = next;
+  draw();
+}
+
+// grid spacing of 1, 2 or 5 times a power of ten
+function gap() {
+  const raw = 50 / unit, p = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 5, 10].find(m => m * p >= raw) * p;
+}
+let u = [3, 1], v = [1, 3], dragging = null, anim;
+
+const dot = (a, b) => a.reduce((sum, x, i) => sum + x * b[i], 0);
+const length = a => Math.hypot(...a);
+const scale = (k, a) => a.map(x => k * x);
+const toScreen = ([x, y]) => [300 + pan[0] + x*unit, 300 + pan[1] - y*unit];
+const fmt = x => +x.toFixed(3);
+
+// match canvas pixels to the screen so lines stay sharp
+function sharpen(ctx, height) {
+  const c = ctx.canvas;
+  if (!c.clientWidth) return false;
+  const k = c.clientWidth * devicePixelRatio / 600;
+  c.width = 600 * k;
+  c.height = height * k;
+  ctx.setTransform(k, 0, 0, k, 0, 0);
+  ctx.font = "14px Georgia";
+  return true;
+}
+
+function line(ctx, p, q, color, width = 1, dash = []) {
+  ctx.beginPath();
+  ctx.setLineDash(dash);
+  ctx.moveTo(...p);
+  ctx.lineTo(...q);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.stroke();
+}
+
+function point(ctx, [x, y], color, label, dy = -9) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 5, 0, 7);
+  ctx.fill();
+  ctx.fillText(label, x + 7, y + dy);
+}
+
+function arrow(p, color, label) {
+  line(board, toScreen([0, 0]), toScreen(p), color, 3);
+  point(board, toScreen(p), color, label);
+}
+
+function draw() {
+  if (three) return draw3();
+  if (!sharpen(board, 600) || !sharpen(strip, 110)) return;
+  const L = length(u), hat = L ? scale(1/L, u) : [0, 0];
+  const project = p => scale(dot(p, hat), hat);
+  const t = Number($("squish").value);
+  const move = p => {                  // slide each point toward its shadow
+    const s = project(p);
+    return [p[0] + (s[0]-p[0])*t, p[1] + (s[1]-p[1])*t];
+  };
+
+  const g = gap(), N = Math.ceil((300 + Math.max(...pan.map(Math.abs))) / unit / g) + 1, end = N * g;
+  for (let i = -N; i <= N; i++) {      // fixed grid, then the squishing grid
+    const k = i * g;
+    line(board, toScreen([k, -end]), toScreen([k, end]), "#e6e8ef");
+    line(board, toScreen([-end, k]), toScreen([end, k]), "#e6e8ef");
+    if (t > 0) {
+      line(board, toScreen(move([k, -end])), toScreen(move([k, end])), "#a9bbe8");
+      line(board, toScreen(move([-end, k])), toScreen(move([end, k])), "#a9bbe8");
+    }
+  }
+  line(board, toScreen([-end, 0]), toScreen([end, 0]), "#667");
+  line(board, toScreen([0, -end]), toScreen([0, end]), "#667");
+  board.fillStyle = "#555";
+  for (let i = -N; i <= N; i++) if (i) {      // axis numbers
+    board.fillText(fmt(i * g), toScreen([i * g, 0])[0] - 5, Math.min(590, Math.max(14, 316 + pan[1])));
+    board.fillText(fmt(i * g), Math.min(555, Math.max(5, 305 + pan[0])), toScreen([0, i * g])[1] + 4);
+  }
+
+  // the number line laid along u, with 1 at the tip of û
+  line(board, toScreen(scale(-1.5 * end, hat)), toScreen(scale(1.5 * end, hat)), "#999", 2);
+  board.fillStyle = "#777";
+  for (let i = -N; i <= N; i++) if (i && hat.some(Boolean)) {
+    const [x, y] = toScreen(scale(i * g, hat));
+    line(board, [x + 5*hat[1], y + 5*hat[0]], [x - 5*hat[1], y - 5*hat[0]], "#999");
+    if (Math.abs(hat[0]) > 0.05 && Math.abs(hat[1]) > 0.05)   // avoid doubling axis numbers
+      board.fillText(fmt(i * g), x + 4, y + 16);
+  }
+
+  arrow(move([1, 0]), "green", "î");
+  arrow(move([0, 1]), "royalblue", "ĵ");
+  if (L) {
+    line(board, toScreen(v), toScreen(project(v)), "#555", 1.5, [6, 4]);   // the shadow drop
+    line(board, toScreen([0, 0]), toScreen(project(v)), "orange", 7);      // the shadow
+  }
+  arrow(u, "#7c3aed", "u");
+  arrow(v, "crimson", "v");
+  results(u, v, L);
+}
+
+// ---- 3D ----
+let three = false, u3 = [2, 1, 2], v3 = [1, 3, 1], yaw = 0.6, pitch = 0.45;
+
+function view([x, y, z]) {            // turn, tilt, then perspective
+  const x1 = x*Math.cos(yaw) - y*Math.sin(yaw), y1 = x*Math.sin(yaw) + y*Math.cos(yaw);
+  const depth = y1*Math.cos(pitch) - z*Math.sin(pitch);
+  const k = unit * 12 / Math.max(3, 12 + depth * unit / 60);
+  return [300 + pan[0] + x1*k, 300 + pan[1] - (z*Math.cos(pitch) + y1*Math.sin(pitch))*k];
+}
+
+function draw3() {
+  if (!sharpen(board, 600) || !sharpen(strip, 130)) return;
+  const u = u3, v = v3, L = length(u), hat = L ? scale(1/L, u) : [0, 0, 0];
+  const t = Number($("squish").value), g = gap(), end = 3 * g;
+  const add = (a, b) => a.map((x, i) => x + b[i]);
+  const move = p => {                 // slide each point toward its shadow
+    const q = scale(dot(p, hat), hat);
+    return p.map((x, i) => x + (q[i] - x) * t);
+  };
+  const seg = (a, b, color, width, dash) => line(board, view(a), view(b), color, width, dash);
+  const vec = (a, color, label) => {
+    seg([0, 0, 0], a, color, 3);
+    point(board, view(a), color, label);
+  };
+
+  if ($("dgrid").checked) {           // lattice, which squishes onto the line
+    const at = [-2, -1, 0, 1, 2].map(k => k * g), e = 2 * g;
+    for (const i of at) for (const j of at)
+      for (const [a, b] of [[[-e,i,j], [e,i,j]], [[i,-e,j], [i,e,j]], [[i,j,-e], [i,j,e]]])
+        seg(move(a), move(b), "rgba(80,110,190,0.22)");
+  }
+  ["x", "y", "z"].forEach((name, axis) => {
+    const at = k => [0, 1, 2].map(i => i === axis ? k : 0);
+    seg(at(-end), at(0), "#bbc", 1);
+    seg(at(0), at(end), "#667", 1.5);
+    board.fillStyle = "#555";
+    board.fillText(name, ...view(at(end * 1.08)));
+  });
+
+  if ($("dplane").checked && L) {     // every x with the same u · x
+    const c = dot(u, v) + Number($("level").value) * g * L;
+    const centre = scale(c / (L*L), u);
+    const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+    let e1 = cross(hat, Math.abs(hat[2]) < 0.9 ? [0,0,1] : [1,0,0]);
+    e1 = scale(1 / length(e1), e1);
+    const e2 = cross(hat, e1), r = 2.5 * g;
+    const on = (a, b) => add(centre, add(scale(a, e1), scale(b, e2)));
+    board.beginPath();
+    [[-r,-r], [r,-r], [r,r], [-r,r]].forEach(([a, b]) => board.lineTo(...view(on(a, b))));
+    board.fillStyle = "rgba(255,165,0,0.16)";
+    board.fill();
+    for (let k = -5; k <= 5; k++) {
+      seg(on(k*r/5, -r), on(k*r/5, r), "rgba(200,120,0,0.35)");
+      seg(on(-r, k*r/5), on(r, k*r/5), "rgba(200,120,0,0.35)");
+    }
+    point(board, view(centre), "darkorange", "u · x = " + fmt(c), 20);
+  }
+
+  seg(scale(-end * 1.3, hat), scale(end * 1.3, hat), "#888", 2);   // number line along u
+  board.fillStyle = "#777";
+  for (let k = -3; k <= 3; k++) if (k && L) point(board, view(scale(k*g, hat)), "#888", fmt(k*g), 16);
+
+  [[1,0,0], [0,1,0], [0,0,1]].forEach((e, i) =>
+    vec(move(e), ["green", "royalblue", "darkorange"][i], ["î", "ĵ", "k̂"][i]));
+  if (L) {
+    const shadow = scale(dot(v, hat), hat);
+    seg(v, shadow, "#555", 1.5, [6, 4]);
+    seg([0, 0, 0], shadow, "orange", 7);
+  }
+  vec(u, "#7c3aed", "u");
+  vec(v, "crimson", "v");
+  results(u, v, L);
+}
+
+function results(u, v, L) {
+  // the output number line: what the 1×2 matrix [a b] does
+  const out = [["î", u[0], "green", -9], ["ĵ", u[1], "royalblue", 24], ["v", dot(u, v), "crimson", -26]];
+  if (u.length === 3) out.push(["k̂", u[2], "darkorange", -44]);
+  const range = Math.max(5, ...out.map(o => Math.abs(o[1]))) * 1.1;
+  const X = value => 300 + value / range * 270;
+  line(strip, [20, 60], [580, 60], "#555", 1.5);
+  const step = Math.ceil(range / 8);
+  for (let k = -Math.floor(range/step)*step; k <= range; k += step) {
+    line(strip, [X(k), 55], [X(k), 65], "#555");
+    strip.fillStyle = "#777";
+    strip.fillText(k, X(k) - 4, 102);
+  }
+  for (const [name, value, color, dy] of out)
+    point(strip, [X(value), 60], color, `${name} ↦ ${fmt(value)}`, dy);
+
+  const d = dot(u, v), V = length(v);
+  const angle = L && V ? Math.acos(Math.max(-1, Math.min(1, d/(L*V)))) * 180/Math.PI : null;
+  const meaning = Math.abs(d) < 1e-9 ? "perpendicular (orthogonal)" : d > 0 ? "same general direction" : "opposite general directions";
+  const project = p => scale(L ? dot(p, u) / (L*L) : 0, u);
+  const row = (name, value) => `<div class="row"><span>${name}</span><b>${value}</b></div>`;
+  const n = x => x < 0 ? `(${x})` : x;      // brackets around negatives
+  $("dinfo").innerHTML =
+    `<div class="card"><div class="big">u · v = ${fmt(d)}</div>` +
+    (angle === null ? "The zero vector has no direction.</div>" :
+      `<span class="badge">${meaning}</span></div>` +
+      `<div class="card">Components<br><b>${u.map((x, i) => `${n(x)} × ${n(v[i])}`).join(" + ")}</b><br>` +
+      `Lengths and angle<br><b>${fmt(L)} × ${fmt(V)} × cos ${fmt(angle)}°</b></div>` +
+      `<div class="card">` + row("Angle θ", fmt(angle) + "°") + row("Shadow ∥v∥ cos θ", fmt(d / L)) +
+      row("proj<sub>u</sub> v", `⟨${project(v).map(fmt).join(", ")}⟩`) +
+      row(`1×${u.length} matrix`, `[ ${u.join(" &nbsp; ")} ]`) + `</div>`);
+}
+
+function fill() {
+  const [a, b] = three ? [u3, v3] : [u, v];
+  ["dux", "duy", "duz"].forEach((id, i) => $(id).value = a[i] ?? 0);
+  ["dvx", "dvy", "dvz"].forEach((id, i) => $(id).value = b[i] ?? 0);
+  draw();
+}
+
+function normalize() {
+  const a = three ? u3 : u, L = length(a);
+  if (L) a.forEach((x, i) => a[i] = +(x / L).toFixed(4));
+  fill();
+}
+
+function play() {
+  cancelAnimationFrame(anim);
+  let start;
+  anim = requestAnimationFrame(function frame(time) {
+    start ??= time;
+    const t = Math.min(1, Math.max(0, (time - start) / 2000));
+    $("squish").value = t;
+    draw();
+    if (t < 1) anim = requestAnimationFrame(frame);
+  });
+}
+
+for (const id of ["dux", "duy", "duz", "dvx", "dvy", "dvz"]) $(id).oninput = () => {
+  const read = ids => ids.slice(0, three ? 3 : 2).map(i => Number($(i).value));
+  const a = read(["dux", "duy", "duz"]), b = read(["dvx", "dvy", "dvz"]);
+  if (three) [u3, v3] = [a, b];
+  else [u, v] = [a, b];
+  draw();
+};
+
+function setDim(is3) {
+  cancelAnimationFrame(anim);
+  three = is3;
+  $("squish").value = 0;
+  $("zu").hidden = $("zv").hidden = !is3;
+  $("d2").className = is3 ? "" : "on";
+  $("d3").className = is3 ? "on" : "";
+  $("dotVecHint").textContent = is3
+    ? "Type coordinates below."
+    : "Type, or drag the tips.";
+  syncFloatingVisibility();
+  yaw = 0.6;
+  pitch = 0.45;
+  home();
+  fill();
+}
+
+const mouse = e => {                   // pointer position in math coordinates
+  const box = $("dboard").getBoundingClientRect(), s = 600 / box.width;
+  return [((e.clientX - box.left)*s - 300 - pan[0]) / unit, (300 + pan[1] - (e.clientY - box.top)*s) / unit];
+};
+
+$("dboard").onpointerdown = e => {
+  const m = mouse(e);
+  dragging = !three && [v, u].find(a => Math.hypot(a[0]-m[0], a[1]-m[1]) < 18 / unit) || null;
+  moving = !dragging;                      // empty space moves the view
+  $("dboard").setPointerCapture(e.pointerId);
+};
+$("dboard").onpointermove = e => {
+  if (moving && three) {                    // in 3D, dragging rotates
+    yaw += e.movementX * 0.01;
+    pitch = Math.min(1.5, Math.max(0, pitch + e.movementY * 0.01));
+    return draw();
+  }
+  if (moving) {
+    const s = 600 / $("dboard").clientWidth;
+    pan = [pan[0] + e.movementX * s, pan[1] + e.movementY * s];
+    return draw();
+  }
+  if (!dragging) return;
+  mouse(e).forEach((x, i) => dragging[i] = +(Math.round(x / (gap() / 10)) * (gap() / 10)).toFixed(4));
+  fill();
+};
+$("dboard").onpointerup = $("dboard").onpointercancel = () => { dragging = null; moving = false; };
+addEventListener("resize", () => { if (!$("dmain").hidden) draw(); });
+$("dboard").addEventListener("wheel", e => {
+  e.preventDefault();
+  zoom(e.deltaY < 0 ? 1.1 : 0.9);
+}, { passive: false });
+return { fill, draw, play, normalize, zoom, home, setDim };
+})();
+
+
+
+// ---- Subspaces (W) lock mechanics ----
+let sublabUnlocked = false, sublabOpen = false, sublabKeyBusy = false;
+try { sublabUnlocked = localStorage.getItem("unlocked_sublab") === "1"; } catch {}
+
+function updateSublabUI() {
+  applySectionOpenUI("sublab");
+}
+
+function resetSublabLockStage() {
+  sublabKeyBusy = false;
+  const stage = $("slLockStage"), key = $("slDragKey");
+  if (!stage || !key) return;
+  stage.classList.remove("dragging", "returning", "unlocking", "opened", "shake");
+  stage.style.setProperty("--near", "0");
+  key.style.transform = "";
+  $("slLockHint").textContent = "Drag key into lock (or click)";
+  $("slLockHint").style.color = "#93a1c4";
+  stage.querySelectorAll(".spark").forEach(el => el.remove());
+}
+
+function burstSublabSparks() {
+  const wrap = $("slPadlockWrap");
+  const sparkColors = ["#fbbf24", "#34d399", "#6d8cff", "#fff"];
+  for (let i = 0; i < 12; i++) {
+    const angle = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.25;
+    const dist = 28 + Math.random() * 20;
+    const s = document.createElement("span");
+    s.className = "spark";
+    s.style.background = sparkColors[i % sparkColors.length];
+    s.style.setProperty("--tx", `${Math.cos(angle) * dist}px`);
+    s.style.setProperty("--ty", `${Math.sin(angle) * dist}px`);
+    wrap.appendChild(s);
+    setTimeout(() => s.remove(), 650);
+  }
+}
+
+function sublabLockMaxX() {
+  const key = $("slDragKey"), lock = $("slPadlockWrap");
+  return Math.max(40, (lock.offsetLeft + lock.offsetWidth / 2) - (key.offsetLeft + key.offsetWidth * 0.72));
+}
+
+function playSublabUnlockSequence() {
+  if (sublabKeyBusy || sublabUnlocked) return;
+  sublabKeyBusy = true;
+  const stage = $("slLockStage"), key = $("slDragKey");
+  const targetX = sublabLockMaxX();
+  stage.classList.remove("dragging", "returning");
+  stage.classList.add("unlocking");
+  stage.style.setProperty("--near", "1");
+  key.style.transform = `translateX(${targetX}px) rotate(0deg)`;
+  $("slLockHint").textContent = "Turning key...";
+
+  setTimeout(() => {
+    key.style.transform = `translateX(${targetX}px) rotate(-90deg)`;
+  }, 240);
+
+  setTimeout(() => {
+    stage.classList.add("opened", "shake");
+    $("slLockHint").textContent = "Unlocked!";
+    $("slLockHint").style.color = "#6ee7a0";
+    burstSublabSparks();
+  }, 520);
+
+  setTimeout(() => {
+    unlockSublab();
+    resetSublabLockStage();
+  }, 1050);
+}
+
+(() => {
+  let startX = 0, curX = 0, maxX = 0, moved = false;
+  const key = $("slDragKey"), stage = $("slLockStage");
+  if (!key || !stage) return;
+
+  key.addEventListener("pointerdown", e => {
+    if (sublabKeyBusy || sublabUnlocked) return;
+    key.setPointerCapture(e.pointerId);
+    startX = e.clientX;
+    curX = 0;
+    moved = false;
+    maxX = sublabLockMaxX();
+    stage.classList.remove("returning");
+    stage.classList.add("dragging");
+  });
+
+  key.addEventListener("pointermove", e => {
+    if (!key.hasPointerCapture(e.pointerId) || sublabKeyBusy) return;
+    const raw = e.clientX - startX;
+    if (Math.abs(raw) > 5) moved = true;
+    curX = Math.max(0, Math.min(maxX, raw));
+    key.style.transform = `translateX(${curX}px) rotate(${(curX / maxX) * 6}deg)`;
+    stage.style.setProperty("--near", (curX / maxX).toFixed(2));
+  });
+
+  const endDrag = () => {
+    if (sublabKeyBusy || !stage.classList.contains("dragging")) return;
+    stage.classList.remove("dragging");
+    if (!moved || curX >= maxX * 0.68) {
+      playSublabUnlockSequence();
+    } else {
+      stage.classList.add("returning");
+      key.style.transform = "";
+      stage.style.setProperty("--near", "0");
+    }
+  };
+  key.addEventListener("pointerup", endDrag);
+  key.addEventListener("pointercancel", endDrag);
+})();
+
+function toggleSublabSection() {
+  if (!sublabUnlocked) {
+    const show = $("slGate").hidden;
+    $("slGate").hidden = !show;
+    sublabOpen = show;
+    secEl("sublab").setAttribute("data-open", String(show));
+    $("slHead").setAttribute("aria-expanded", String(show));
+    if (show) resetSublabLockStage();
+    return;
+  }
+  sublabOpen = !sublabOpen;
+  layout.open.sublab = sublabOpen;
+  updateSublabUI();
+  saveLayout();
+}
+
+function unlockSublab() {
+  sublabUnlocked = true;
+  sublabOpen = true;
+  layout.open.sublab = true;
+  if ($("slShow")) $("slShow").checked = true;
+  try { localStorage.setItem("unlocked_sublab", "1"); } catch {}
+  updateSublabUI();
+  saveLayout();
+  SubLab.syncMode();
+  draw();
+}
+
+function closeSublabGate() {
+  const stage = $("slLockStage");
+  stage.classList.remove("shake");
+  void stage.offsetWidth;
+  stage.classList.add("shake");
+  setTimeout(() => {
+    $("slGate").hidden = true;
+    sublabOpen = false;
+    secEl("sublab").setAttribute("data-open", "false");
+    $("slHead").setAttribute("aria-expanded", "false");
+    resetSublabLockStage();
+  }, 260);
+}
+
+function lockSublab() {
+  sublabUnlocked = false;
+  sublabOpen = false;
+  layout.open.sublab = false;
+  $("slGate").hidden = true;
+  if ($("slShow")) $("slShow").checked = false;
+  try { localStorage.removeItem("unlocked_sublab"); } catch {}
+  updateSublabUI();
+  saveLayout();
+  resetSublabLockStage();
+  draw();
+}
+
+// ---- Subspaces (W) interactive lab (inside Vector spaces tab) ----
+var SubLab = (() => {
+  const S = {
+    type3D: "line",       // "line" | "plane"
+    px: 0, py: 0, pz: 0,
+    angDeg: 63,           // 2D line angle
+    thetaDeg: 63,         // 3D azimuth
+    phiDeg: 53,           // 3D elevation
+    u1: 1, u2: 0.5,
+    v1: -0.75, v2: 1,
+    c: 1.5,
+    dragTarget: null      // "tilt" | "p" | "u" | "v" | null
+  };
+
+  const EPS = 1e-3;
+  const deg = d => d * Math.PI / 180;
+  const fmt = x => {
+    const r = Math.abs(x) < 1e-4 ? 0 : +x.toFixed(2);
+    return Object.is(r, -0) ? "0" : String(r);
+  };
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const add = (a, b) => a.map((v, i) => v + b[i]);
+  const sub = (a, b) => a.map((v, i) => v - b[i]);
+  const scl = (a, k) => a.map(v => v * k);
+  const norm = a => Math.hypot(...a);
+  const unitVec = a => { const L = norm(a); return L < 1e-9 ? a.map((_, i) => i === 0 ? 1 : 0) : scl(a, 1 / L); };
+  const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]];
+
+  function active() {
+    return sublabUnlocked && chapter === 2 && $("slShow") && $("slShow").checked;
+  }
+
+  function isPlane() {
+    return n === 3 && S.type3D === "plane";
+  }
+
+  function anchor() {
+    return n === 2 ? [S.px, S.py] : [S.px, S.py, S.pz];
+  }
+
+  function dir2D() {
+    const r = deg(S.angDeg);
+    return [Math.cos(r), Math.sin(r)];
+  }
+
+  function dir3D() {
+    const th = deg(S.thetaDeg), ph = deg(S.phiDeg);
+    return [Math.cos(ph) * Math.cos(th), Math.cos(ph) * Math.sin(th), Math.sin(ph)];
+  }
+
+  function planeBasis(nv) {
+    const ref = Math.abs(nv[2]) < 0.85 ? [0, 0, 1] : [1, 0, 0];
+    const e1 = unitVec(cross(ref, nv));
+    const e2 = unitVec(cross(nv, e1));
+    return [e1, e2];
+  }
+
+  function vecFromLocal(t1, t2) {
+    const p = anchor();
+    if (n === 2) return add(p, scl(dir2D(), t1));
+    if (!isPlane()) return add(p, scl(dir3D(), t1));
+    const nv = dir3D();
+    const [e1, e2] = planeBasis(nv);
+    return add(p, add(scl(e1, t1), scl(e2, t2)));
+  }
+
+  function distToW(pt) {
+    const p = anchor();
+    const diff = sub(pt, p);
+    if (n === 2) {
+      const d = dir2D();
+      const nrm = [-d[1], d[0]];
+      return Math.abs(dot(diff, nrm));
+    }
+    if (!isPlane()) {
+      const d = dir3D();
+      return norm(cross(diff, d));
+    }
+    const nv = dir3D();
+    return Math.abs(dot(diff, nv));
+  }
+
+  function evalChecks() {
+    const u = vecFromLocal(S.u1, S.u2);
+    const v = vecFromLocal(S.v1, S.v2);
+    const sum = add(u, v);
+    const cu = scl(u, S.c);
+    const zeroPt = n === 2 ? [0, 0] : [0, 0, 0];
+    const d0 = distToW(zeroPt);
+    const dSum = distToW(sum);
+    const dCu = distToW(cu);
+    return {
+      u, v, sum, cu,
+      d0, dSum, dCu,
+      originIn: d0 < EPS,
+      sumIn: dSum < EPS,
+      scaleIn: dCu < EPS,
+      isSubspace: d0 < EPS
+    };
+  }
+
+  function formatImplicit() {
+    const p = anchor();
+    if (n === 2) {
+      const d = dir2D();
+      const a = -d[1], b = d[0];
+      const cVal = a * p[0] + b * p[1];
+      const eq = `${fmt(a)}x + ${fmt(b)}y = ${fmt(cVal)}`;
+      const param = `⟨x, y⟩ = ⟨${fmt(p[0])}, ${fmt(p[1])}⟩ + t⟨${fmt(d[0])}, ${fmt(d[1])}⟩`;
+      return `${eq}<span class="sub">${param}</span>`;
+    }
+    if (!isPlane()) {
+      const d = dir3D();
+      return `⟨x, y, z⟩ = ⟨${fmt(p[0])}, ${fmt(p[1])}, ${fmt(p[2])}⟩ + t⟨${fmt(d[0])}, ${fmt(d[1])}, ${fmt(d[2])}⟩<span class="sub">3D line through p in direction d</span>`;
+    }
+    const nv = dir3D();
+    const dVal = dot(nv, p);
+    return `${fmt(nv[0])}x + ${fmt(nv[1])}y + ${fmt(nv[2])}z = ${fmt(dVal)}<span class="sub">n · (x − p) = 0, normal n = ⟨${fmt(nv[0])}, ${fmt(nv[1])}, ${fmt(nv[2])}⟩</span>`;
+  }
+
+  const PRESETS = {
+    "2d": [
+      { label: "y = 2x", set: () => { Object.assign(S, { px: 0, py: 0, angDeg: 63, u1: 1, v1: -0.75, c: 1.5 }); } },
+      { label: "y = 2x + 1", set: () => { Object.assign(S, { px: 0, py: 1, angDeg: 63, u1: 0.75, v1: -0.5, c: 1.5 }); } },
+      { label: "x = 1", set: () => { Object.assign(S, { px: 1, py: 0, angDeg: 90, u1: 1, v1: -0.5, c: 1.5 }); } },
+      { label: "x-axis", set: () => { Object.assign(S, { px: 0, py: 0, angDeg: 0, u1: 1.5, v1: -1, c: -1.5 }); } }
+    ],
+    "3d_line": [
+      { label: "⟨t, 2t, 3t⟩", set: () => { Object.assign(S, { px: 0, py: 0, pz: 0, thetaDeg: 63, phiDeg: 53, u1: 1, v1: -0.75, c: 1.5 }); } },
+      { label: "Off-origin line", set: () => { Object.assign(S, { px: 1, py: 0, pz: 1, thetaDeg: 45, phiDeg: 25, u1: 1, v1: 0.5, c: 1.5 }); } }
+    ],
+    "3d_plane": [
+      { label: "x = z", set: () => { Object.assign(S, { px: 0, py: 0, pz: 0, thetaDeg: 0, phiDeg: -45, u1: 1.25, u2: 0.5, v1: -0.5, v2: 1.25, c: 1.5 }); } },
+      { label: "x + y + z = 1", set: () => { Object.assign(S, { px: 1, py: 0, pz: 0, thetaDeg: 45, phiDeg: 35, u1: 0.75, u2: 0.5, v1: -0.5, v2: 0.75, c: 1.5 }); } }
+    ]
+  };
+
+  function renderPresets() {
+    const box = $("slPresets");
+    if (!box) return;
+    box.innerHTML = "";
+    const key = n === 2 ? "2d" : (isPlane() ? "3d_plane" : "3d_line");
+    for (const pr of PRESETS[key]) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = pr.label;
+      b.onclick = () => {
+        pr.set();
+        if ($("slShow")) $("slShow").checked = true;
+        writeUI();
+        updateReadouts();
+        draw();
+      };
+      box.append(b);
+    }
+  }
+
+  function writeUI() {
+    const set = (id, v) => { const el = $(id); if (el) el.value = v; };
+    set("slPx", S.px); set("slPy", S.py); set("slPz", S.pz);
+    set("slAng", S.angDeg);
+    set("slTheta", S.thetaDeg); set("slPhi", S.phiDeg);
+    set("slU1", S.u1); set("slU2", S.u2);
+    set("slV1", S.v1); set("slV2", S.v2);
+    set("slC", S.c);
+  }
+
+  function updateReadouts() {
+    const setTxt = (id, t) => { const el = $(id); if (el) el.textContent = t; };
+    setTxt("slPxV", fmt(S.px));
+    setTxt("slPyV", fmt(S.py));
+    setTxt("slPzV", fmt(S.pz));
+    setTxt("slAngV", `${Math.round(S.angDeg)}°`);
+    setTxt("slThetaV", `${Math.round(S.thetaDeg)}°`);
+    setTxt("slPhiV", `${Math.round(S.phiDeg)}°`);
+    setTxt("slU1V", fmt(S.u1));
+    setTxt("slU2V", fmt(S.u2));
+    setTxt("slV1V", fmt(S.v1));
+    setTxt("slV2V", fmt(S.v2));
+    setTxt("slCV", fmt(S.c));
+
+    if ($("slEq")) $("slEq").innerHTML = formatImplicit();
+
+    const r = evalChecks();
+    if ($("slVecCoords")) {
+      const fvec = arr => `⟨${arr.map(fmt).join(", ")}⟩`;
+      $("slVecCoords").textContent = `u = ${fvec(r.u)}   v = ${fvec(r.v)}`;
+    }
+    const vEl = $("slVerdict");
+    if (vEl) {
+      vEl.className = "sl-verdict " + (r.isSubspace ? "pass" : "fail");
+      vEl.innerHTML = r.isSubspace
+        ? "<span>Subspace ✓</span><span style='font-weight:400;font-size:11px'>passes through 0</span>"
+        : "<span>Not a subspace ✗</span><span style='font-weight:400;font-size:11px'>misses origin</span>";
+    }
+    const cEl = $("slChecks");
+    if (cEl) {
+      const row = (label, ok, dist) =>
+        `<div class="sl-check-row"><span>${label}</span><span class="sl-pill ${ok ? "pass" : "fail"}">${ok ? "in W" : `off by ${fmt(dist)}`}</span></div>`;
+      cEl.innerHTML =
+        row("0 ∈ W", r.originIn, r.d0) +
+        row("u + v ∈ W", r.sumIn, r.dSum) +
+        row(`${fmt(S.c)}·u ∈ W`, r.scaleIn, r.dCu);
+    }
+    if ($("slCounterBtn")) $("slCounterBtn").hidden = r.isSubspace;
+  }
+
+  function readUI() {
+    const get = id => { const el = $(id); return el ? parseFloat(el.value) : 0; };
+    S.px = get("slPx"); S.py = get("slPy"); S.pz = get("slPz");
+    S.angDeg = get("slAng");
+    S.thetaDeg = get("slTheta"); S.phiDeg = get("slPhi");
+    S.u1 = get("slU1"); S.u2 = get("slU2");
+    S.v1 = get("slV1"); S.v2 = get("slV2");
+    S.c = get("slC");
+    updateReadouts();
+    draw();
+  }
+
+  function syncMode() {
+    const is3 = n === 3;
+    const plane = isPlane();
+    if ($("slTypeSeg")) $("slTypeSeg").hidden = !is3;
+    if ($("slPzRow")) $("slPzRow").hidden = !is3;
+    if ($("sl2DTiltWrap")) $("sl2DTiltWrap").hidden = is3;
+    if ($("sl3DTiltWrap")) $("sl3DTiltWrap").hidden = !is3;
+    if ($("sl3DTiltTitle")) $("sl3DTiltTitle").textContent = plane ? "Plane tilt (via normal n)" : "Direction d";
+    if ($("slShowNWrap")) $("slShowNWrap").hidden = !plane;
+    if ($("slVecTitle")) $("slVecTitle").textContent = plane ? "Test vectors on W (plane coords from p)" : "Test vectors on W";
+    if ($("slU2Row")) $("slU2Row").hidden = !plane;
+    if ($("slV2Row")) $("slV2Row").hidden = !plane;
+    if ($("slU1L")) $("slU1L").innerHTML = plane ? "u<sub>x</sub>" : "u (t)";
+    if ($("slV1L")) $("slV1L").innerHTML = plane ? "v<sub>x</sub>" : "v (t)";
+    if ($("slTypeLine")) $("slTypeLine").className = !plane ? "on" : "";
+    if ($("slTypePlane")) $("slTypePlane").className = plane ? "on" : "";
+    renderPresets();
+    writeUI();
+    updateReadouts();
+  }
+
+  function set3DType(t) {
+    S.type3D = t === "plane" ? "plane" : "line";
+    if (S.type3D === "plane") {
+      Object.assign(S, { px: 0, py: 0, pz: 0, thetaDeg: 0, phiDeg: -45, u1: 1.25, u2: 0.5, v1: -0.5, v2: 1.25, c: 1.5 });
+    } else {
+      Object.assign(S, { px: 0, py: 0, pz: 0, thetaDeg: 63, phiDeg: 53, u1: 1, v1: -0.75, c: 1.5 });
+    }
+    syncMode();
+    draw();
+  }
+
+  function toggleShow() {
+    updateReadouts();
+    draw();
+  }
+
+  function showCounterexample() {
+    const r = evalChecks();
+    if (r.isSubspace) return;
+    if (r.sumIn) { S.u1 = 0.75; S.v1 = 0.75; }
+    if (r.scaleIn) { S.c = 0; }
+    writeUI();
+    updateReadouts();
+    draw();
+  }
+
+  // ---- 2D canvas dragging ----
+  function tiltHandlePos2D() {
+    return add(anchor(), scl(dir2D(), 2));
+  }
+
+  function screenToWorld2D(px, py) {
+    return [(px - 300 - pan[0]) / unit, (300 + pan[1] - py) / unit];
+  }
+
+  function pointerDown(px, py) {
+    if (!active() || n !== 2) return false;
+    const hit = pt => {
+      const [sx, sy] = toScreen(pt);
+      return Math.hypot(px - sx, py - sy) < 16;
+    };
+    const u = vecFromLocal(S.u1, 0);
+    const v = vecFromLocal(S.v1, 0);
+    if (hit(tiltHandlePos2D())) { S.dragTarget = "tilt"; return true; }
+    if (hit(anchor())) { S.dragTarget = "p"; return true; }
+    if (hit(u)) { S.dragTarget = "u"; return true; }
+    if (hit(v)) { S.dragTarget = "v"; return true; }
+    return false;
+  }
+
+  function pointerMove(pt) {
+    if (!S.dragTarget) return false;
+    if (!active() || n !== 2) { S.dragTarget = null; return false; }
+    const [wx, wy] = screenToWorld2D(pt[0], pt[1]);
+    const snap = x => Math.max(-3, Math.min(3, Math.round(x * 4) / 4));
+    if (S.dragTarget === "p") {
+      S.px = snap(wx);
+      S.py = snap(wy);
+    } else if (S.dragTarget === "tilt") {
+      const a = Math.atan2(wy - S.py, wx - S.px) * 180 / Math.PI;
+      S.angDeg = Math.round(a);
+    } else if (S.dragTarget === "u") {
+      const t = dot([wx - S.px, wy - S.py], dir2D());
+      S.u1 = Math.max(-3, Math.min(3, Math.round(t * 4) / 4));
+    } else if (S.dragTarget === "v") {
+      const t = dot([wx - S.px, wy - S.py], dir2D());
+      S.v1 = Math.max(-3, Math.min(3, Math.round(t * 4) / 4));
+    }
+    writeUI();
+    updateReadouts();
+    draw();
+    return true;
+  }
+
+  function pointerUp() {
+    S.dragTarget = null;
+  }
+
+  // ---- canvas overlay drawing ----
+  function drawSeg(a, b, color, width = 2, dash = []) {
+    const [x1, y1] = toScreen(a), [x2, y2] = toScreen(b);
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawDot(pt, color, r = 5, label = "", stroke = "#0f172a") {
+    const [x, y] = toScreen(pt);
+    ctx.save();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    if (label) {
+      ctx.font = "600 11.5px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillStyle = color;
+      ctx.fillText(label, x + 8, y - 6);
+    }
+    ctx.restore();
+  }
+
+  function drawVec(toPt, color, label = "", width = 2.4) {
+    const o = n === 2 ? [0, 0] : [0, 0, 0];
+    const [x0, y0] = toScreen(o);
+    const [x1, y1] = toScreen(toPt);
+    drawSeg(o, toPt, color, width);
+    const ang = Math.atan2(y1 - y0, x1 - x0);
+    if (Math.hypot(x1 - x0, y1 - y0) > 8) {
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - 9 * Math.cos(ang - 0.38), y1 - 9 * Math.sin(ang - 0.38));
+      ctx.lineTo(x1 - 9 * Math.cos(ang + 0.38), y1 - 9 * Math.sin(ang + 0.38));
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    if (label) {
+      ctx.save();
+      ctx.font = "600 12px ui-sans-serif, system-ui, sans-serif";
+      ctx.fillStyle = color;
+      ctx.fillText(label, x1 + 8, y1 + 4);
+      ctx.restore();
+    }
+  }
+
+  function drawOverlay() {
+    if (!active()) return;
+    const p = anchor();
+    const r = evalChecks();
+
+    // Draw W itself (scales in lockstep with the main grid's spacing(60).major)
+    if (n === 2) {
+      const d = dir2D();
+      // Project all 4 viewport corners onto the line so it is genuinely infinite at any zoom/pan
+      const pad = 40;
+      const viewCorners = [
+        screenToWorld2D(-pad, -pad),
+        screenToWorld2D(600 + pad, -pad),
+        screenToWorld2D(600 + pad, 600 + pad),
+        screenToWorld2D(-pad, 600 + pad)
+      ];
+      let tMin = Infinity, tMax = -Infinity;
+      for (const c of viewCorners) {
+        const t = dot(sub(c, p), d);
+        if (t < tMin) tMin = t;
+        if (t > tMax) tMax = t;
+      }
+      for (const pt of [[0, 0], r.u, r.v, r.sum, r.cu]) {
+        const t = dot(sub(pt, p), d);
+        if (t < tMin) tMin = t;
+        if (t > tMax) tMax = t;
+      }
+      drawSeg(add(p, scl(d, tMin)), add(p, scl(d, tMax)), "rgba(96, 165, 250, 0.88)", 3);
+      // Tilt handle
+      const th = tiltHandlePos2D();
+      drawSeg(p, th, "rgba(191, 219, 254, 0.65)", 1.6, [4, 3]);
+      drawDot(th, "#60a5fa", 6, "tilt", "#eff6ff");
+    } else if (!isPlane()) {
+      const d = dir3D();
+      const step = spacing(60).major;
+      let vecR = 0;
+      for (const pt of [[0, 0, 0], r.u, r.v, r.sum, r.cu]) {
+        vecR = Math.max(vecR, Math.abs(dot(sub(pt, p), d)));
+      }
+      // Grows discretely with the 3D grid rate (no hard cap), far enough to read as a true infinite line
+      const lineR = Math.max(6 * step, vecR + 2 * step);
+      const segs = 24;
+      ctx.save();
+      ctx.strokeStyle = "rgba(96, 165, 250, 0.9)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let i = 0; i <= segs; i++) {
+        const t = -lineR + (2 * lineR * i) / segs;
+        const [sx, sy] = toScreen(add(p, scl(d, t)));
+        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const nv = dir3D();
+      const [e1, e2] = planeBasis(nv);
+      const step = spacing(60).major;
+      let vecR = 0;
+      for (const pt of [[0, 0, 0], r.u, r.v, r.sum, r.cu]) {
+        const d = sub(pt, p);
+        vecR = Math.max(vecR, Math.abs(dot(d, e1)), Math.abs(dot(d, e2)));
+      }
+      // Match the main 3D grid's discrete step rate (2 * step), expanding forever as you zoom out
+      const halfCells = Math.max(2, Math.ceil((vecR + 0.5 * step) / step));
+      const R = halfCells * step;
+      const corners = [
+        add(p, add(scl(e1, -R), scl(e2, -R))),
+        add(p, add(scl(e1,  R), scl(e2, -R))),
+        add(p, add(scl(e1,  R), scl(e2,  R))),
+        add(p, add(scl(e1, -R), scl(e2,  R)))
+      ];
+      ctx.save();
+      ctx.beginPath();
+      corners.forEach((c, i) => {
+        const [sx, sy] = toScreen(c);
+        if (i === 0) ctx.moveTo(sx, sy); else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = "rgba(59, 130, 246, 0.14)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(96, 165, 250, 0.55)";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.restore();
+      // Draw plane grid lines in exact lockstep with the main grid's step
+      const stride = Math.max(1, Math.ceil(halfCells / 6));
+      for (let m = -halfCells; m <= halfCells; m += stride) {
+        const k = m * step;
+        drawSeg(add(p, add(scl(e1, k), scl(e2, -R))), add(p, add(scl(e1, k), scl(e2, R))), "rgba(96,165,250,0.22)", 1);
+        drawSeg(add(p, add(scl(e1, -R), scl(e2, k))), add(p, add(scl(e1, R), scl(e2, k))), "rgba(96,165,250,0.22)", 1);
+      }
+      // Normal vector n hidden by default unless user toggles it on
+      if ($("slShowN") && $("slShowN").checked) {
+        const nTip = add(p, scl(nv, 1.8));
+        drawSeg(p, nTip, "#d97706", 2.2);
+        drawDot(nTip, "#d97706", 4.5, "n");
+      }
+    }
+
+    const closestOnW = pt => {
+      const diff = sub(pt, p);
+      if (n === 2) {
+        const d = dir2D();
+        return add(p, scl(d, dot(diff, d)));
+      }
+      if (!isPlane()) {
+        const d = dir3D();
+        return add(p, scl(d, dot(diff, d)));
+      }
+      const nv = dir3D();
+      return sub(pt, scl(nv, dot(diff, nv)));
+    };
+
+    const drawArrowFrom = (fromPt, toPt, color, width = 2, dash = []) => {
+      const [x0, y0] = toScreen(fromPt);
+      const [x1, y1] = toScreen(toPt);
+      drawSeg(fromPt, toPt, color, width, dash);
+      const ang = Math.atan2(y1 - y0, x1 - x0);
+      if (Math.hypot(x1 - x0, y1 - y0) > 10) {
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x1 - 8.5 * Math.cos(ang - 0.38), y1 - 8.5 * Math.sin(ang - 0.38));
+        ctx.lineTo(x1 - 8.5 * Math.cos(ang + 0.38), y1 - 8.5 * Math.sin(ang + 0.38));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    };
+
+    const sumCol = r.sumIn ? "#059669" : "#dc2626";
+    const scaleCol = r.scaleIn ? "#059669" : "#dc2626";
+
+    // Subtle parallelogram guide + clear tip-to-tail arrow (+v from tip of u)
+    drawSeg(r.v, r.sum, "rgba(100,116,139,0.32)", 1.2, [4, 4]);
+    drawArrowFrom(r.u, r.sum, "rgba(124,58,237,0.72)", 1.9, [5, 4]);
+
+    // Scaling guide: show dashed stretch/shrink from tip of u (or from 0 if c <= 0) to c·u
+    const scaleStart = S.c >= 0 ? r.u : (n === 2 ? [0, 0] : [0, 0, 0]);
+    if (Math.abs(S.c - 1) > 0.01) {
+      drawArrowFrom(scaleStart, r.cu, scaleCol, 2.0, [5, 3]);
+    }
+
+    // Perpendicular dotted miss-markers so "off by ..." is visibly grounded on W
+    if (!r.sumIn) {
+      const cpSum = closestOnW(r.sum);
+      drawSeg(r.sum, cpSum, "rgba(220,38,38,0.45)", 1.4, [2, 3]);
+      drawDot(cpSum, "rgba(220,38,38,0.65)", 3, "", "#fff");
+    }
+    if (!r.scaleIn && Math.abs(S.c - 1) > 0.01) {
+      const cpCu = closestOnW(r.cu);
+      drawSeg(r.cu, cpCu, "rgba(220,38,38,0.45)", 1.4, [2, 3]);
+      drawDot(cpCu, "rgba(220,38,38,0.65)", 3, "", "#fff");
+    }
+
+    // Base vectors u, v and resultant u+v (clear contrast on white canvas)
+    drawVec(r.u, "#0284c7", "u", 2.6);
+    drawVec(r.v, "#7c3aed", "v", 2.4);
+    drawVec(r.sum, sumCol, "u+v", 2.6);
+
+    // Clear tip marker for c·u so it never visually merges into u
+    drawDot(r.cu, scaleCol, 5.2, `${fmt(S.c)}u`, "#ffffff");
+    drawDot(r.sum, sumCol, 4.4, "", "#ffffff");
+
+    // Anchor p & origin 0
+    drawDot(p, "#d97706", 5.5, "p", "#ffffff");
+    drawDot(n === 2 ? [0, 0] : [0, 0, 0], r.originIn ? "#059669" : "#dc2626", 5.5, "0", "#ffffff");
+  }
+
+  return { toggleShow, set3DType, readUI, syncMode, showCounterexample, pointerDown, pointerMove, pointerUp, drawOverlay };
+})();
+
+function openTab(tab) {
+  stop();
+  const isDot = tab === "dot";
+  if (!isDot) chapter = tab;
+  if (showingSimilarity) { clearSimilarity(); M = identity(); }
+  activePanel = isDot ? "dot" : "main";
+  $("gmain").hidden = $("dockLeft").hidden = $("matrixModes").hidden = $("panelSandbox").hidden = isDot;
+  $("dmain").hidden = $("panelDot").hidden = $("dotModes").hidden = $("dotTools").hidden = !isDot;
+  for (const [id, key] of [["tab1", 1], ["tabDot", "dot"], ["tab2", 2], ["tab3", 3]])
+    $(id).className = key === tab ? "on" : "";
+  syncFloatingVisibility();
+  clampAllFloating();
+  if (isDot) Dot.fill();
+  else { listVectors(); if (window.SubLab) SubLab.syncMode(); draw(); }
+}
+
+loadLayout();
+subOpen = subUnlocked ? !!layout.open.subspaces : false;
+invOpen = invUnlocked ? !!layout.open.inverse : false;
+cobOpen = cobUnlocked ? !!layout.open.cob : false;
+sublabOpen = sublabUnlocked ? !!layout.open.sublab : false;
+eigOpen = eigUnlocked ? !!layout.open.eigen : false;
+applyLayout();
+setMode(2);
+SubLab.syncMode();
+openTab(1);
+</script>
